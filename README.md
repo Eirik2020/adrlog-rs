@@ -116,15 +116,16 @@ built for mdBook 0.5.
 
 ## Documentation
 
-The full documentation is an mdBook in [`docs/`](docs/). Build and open it
-with:
+The full documentation is at <https://eirik2020.github.io/adrlog-rs/>.
+
+It is an mdBook in [`docs/`](docs/). To build and open it yourself:
 
 ```sh
 mdbook serve docs --open
 ```
 
-Or read the chapters as Markdown in [`docs/src/`](docs/src/), starting from
-the [introduction](docs/src/index.md):
+The chapters are also readable as Markdown in [`docs/src/`](docs/src/),
+starting from the [introduction](docs/src/index.md):
 
 - The **user guide** covers [getting started](docs/src/getting-started.md),
   the [file format](docs/src/records.md),

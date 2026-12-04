@@ -6,6 +6,7 @@ rust-version = "1.88"
 description = "Create and maintain architecture decision records"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Eirik2020/adrlog-rs"
+documentation = "https://eirik2020.github.io/adrlog-rs/"
 readme = "README.md"
 keywords = ["adr", "architecture", "documentation", "mdbook"]
 categories = ["command-line-utilities", "development-tools"]

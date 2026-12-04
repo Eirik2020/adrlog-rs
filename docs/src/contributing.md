@@ -80,6 +80,10 @@ ignores.
 When you change what a command does, update the user guide in the same
 change.
 
+The book is published at <https://eirik2020.github.io/adrlog-rs/>. Every
+push to `main` builds and publishes it again, through the workflow in
+`.github/workflows/book.yml`.
+
 ## Conventions
 
 **Stay close to adr-tools.** Commands, options and defaults follow

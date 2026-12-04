@@ -5,6 +5,8 @@ title = "adrlog Documentation"
 
 [output.html]
 git-repository-url = "https://github.com/Eirik2020/adrlog-rs"
+# Where GitHub Pages serves the book. Only the "page not found" page needs it.
+site-url = "/adrlog-rs/"
 
 [build]
 extra-watch-dirs = ["adr"]
