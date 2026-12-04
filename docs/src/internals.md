@@ -1,8 +1,11 @@
 # How the code is organised
 
-`adrlog` is one binary crate of about 2,700 lines. This chapter is the map. The
+`adrlog` is one binary crate of about 2,800 lines. This chapter is the map. The
 details are in the doc comments: every module starts with a description of
-what it is for, and `cargo doc --no-deps --open` shows them as pages.
+what it is for. Read them as pages in the
+[rustdoc of `adrlog`](https://eirik2020.github.io/adrlog-rs/rustdoc/adrlog/),
+which is built from the `main` branch, or build them from your checkout with
+`cargo doc --no-deps --open`.
 
 ## Modules
 

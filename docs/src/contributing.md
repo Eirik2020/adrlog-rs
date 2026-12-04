@@ -82,7 +82,8 @@ change.
 
 The book is published at <https://eirik2020.github.io/adrlog-rs/>. Every
 push to `main` builds and publishes it again, through the workflow in
-`.github/workflows/book.yml`.
+`.github/workflows/book.yml`. The same workflow publishes the doc comments
+as pages at <https://eirik2020.github.io/adrlog-rs/rustdoc/adrlog/>.
 
 ## Conventions
 

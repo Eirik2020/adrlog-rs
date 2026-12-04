@@ -1,4 +1,5 @@
-# Builds the book in docs/ and publishes it with GitHub Pages.
+# Builds the book in docs/ and publishes it with GitHub Pages, together with
+# the rustdoc pages of the source, which go below `rustdoc/` in the book.
 #
 # The book runs the `adrlog` preprocessor from source (see docs/book.toml),
 # so the job builds `adrlog` before it builds the book.
@@ -43,6 +44,15 @@ jobs:
         run: cargo build --locked
       - name: Build the book
         run: mdbook build docs
+      - name: Build the rustdoc pages
+        env:
+          # A broken link between doc comments fails the build.
+          RUSTDOCFLAGS: -D warnings
+        run: |
+          cargo doc --locked --no-deps
+          cp -r target/doc docs/book/rustdoc
+          # rustdoc makes no page for the top folder: send visitors on.
+          echo '<meta http-equiv="refresh" content="0; url=adrlog/index.html">' > docs/book/rustdoc/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: docs/book
