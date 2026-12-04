@@ -1,0 +1,176 @@
+# Command reference
+
+Every command also explains itself: run `adrlog help`, or `adrlog <command> --help`.
+
+| Command | What it does |
+|---|---|
+| [`adrlog init`](#adr-init) | Creates the ADR directory and the first record. |
+| [`adrlog new`](#adr-new) | Creates a record. |
+| [`adrlog list`](#adr-list) | Lists the records. |
+| [`adrlog show`](#adr-show) | Prints a record. |
+| [`adrlog status`](#adr-status) | Changes the status of a record. |
+| [`adrlog supersede`](#adr-supersede) | Marks a record as replaced by another record. |
+| [`adrlog link`](#adr-link) | Links two records. |
+| [`adrlog tag`](#adr-tag) | Lists the tags, or makes a new one. |
+| [`adrlog check`](#adr-check) | Reports records that are invalid or inconsistent. |
+| [`adrlog generate`](#adr-generate) | Prints a table of contents or a graph. |
+| [`adrlog mdbook`](#adr-mdbook) | Adds the records to an mdBook. |
+
+## Options for every command
+
+`--dir <DIR>` names the ADR directory. Without it, `adrlog` uses the environment
+variable `ADR_DIR`, and without that it finds the directory itself: see
+[The ADR directory](records.md#the-adr-directory).
+
+## adrlog init
+
+```text
+adrlog init [DIR]
+```
+
+Creates the ADR directory and record 1, "Record architecture decisions", and
+prints the path of that record.
+
+With `DIR`, the records go in that directory, and `adrlog init` writes its path
+to a `.adr-dir` file in the current directory so that the other commands find
+it. Without `DIR`, they go in the directory that a `.adr-dir` file names, or
+else in `docs/adr` below the current directory.
+
+`adrlog init` fails if that directory already has records. It is the only
+command that creates the directory: the other commands fail if it does not
+exist.
+
+## adrlog new
+
+```text
+adrlog new [OPTIONS] <TITLE>...
+```
+
+Creates a record with the next id and prints its path. The title can be
+given as several words without quotes.
+
+| Option | Effect |
+|---|---|
+| `-s`, `--supersedes <ID>` | The new record replaces record `ID`. Can be given more than once. See [Superseding](relations.md#superseding). |
+| `-l`, `--link <TARGET:LINK:REVERSE-LINK>` | Links the new record to record `TARGET`. Can be given more than once. See [Links](relations.md#links). |
+| `--status <STATUS>` | The status to start with. The default is `accepted`. |
+| `--agent` | Records `Agent` as the decider. See [Owner and decider](records.md#owner-and-decider). |
+| `-t`, `--tags <TAGS>` | Tags for the record, separated by commas. Each one has to be in the [list of tags](tags.md). |
+| `--no-edit` | Does not open the record in an editor. |
+
+`adrlog new` opens the record in the editor named by `$VISUAL` or, if that is
+not set, `$EDITOR`. It does so only when it is run from a terminal, so a
+script or a CI job does not wait for an editor.
+
+If the record cannot be created as asked, for example because a tag is not in
+the list or a record to supersede does not exist, nothing is written.
+
+## adrlog list
+
+```text
+adrlog list [--status <STATUS>] [--tag <TAG>]
+```
+
+Prints a table of the records, superseded ones included, with their id,
+status, date, title and tags. The options limit the table to the records
+with one status or one tag.
+
+## adrlog show
+
+```text
+adrlog show <ID>
+```
+
+Prints the file of a record as it is.
+
+## adrlog status
+
+```text
+adrlog status <ID> <STATUS>
+```
+
+Sets the status of a record to `proposed`, `accepted`, `rejected` or
+`deprecated`. To mark a record as superseded, use `adrlog supersede`. A record
+that is superseded keeps that status. See [Status](records.md#status).
+
+## adrlog supersede
+
+```text
+adrlog supersede <OLD> --by <NEW>
+```
+
+Marks record `OLD` as replaced by record `NEW`, where both exist already. To
+write the new record in the same step, use `adrlog new --supersedes`. See
+[Superseding](relations.md#superseding).
+
+## adrlog link
+
+```text
+adrlog link <SOURCE> <LINK> <TARGET> <REVERSE-LINK>
+```
+
+Records the relation `LINK` from record `SOURCE` to record `TARGET`, and
+`REVERSE-LINK` in the other direction. Quote a name of more than one word.
+Running the same command twice changes nothing. See
+[Links](relations.md#links).
+
+## adrlog tag
+
+```text
+adrlog tag list
+adrlog tag new <NAME> [DESCRIPTION]...
+```
+
+`adrlog tag list` prints the tags that records can use, with the number of
+records that use each and its description.
+
+`adrlog tag new` adds a tag to the list. It fails if the tag already exists.
+See [Tags](tags.md).
+
+## adrlog check
+
+```text
+adrlog check
+```
+
+Prints one line for everything that is wrong with the records, and exits
+with status 1 if it found anything. It prints nothing if all is well. See
+[Editing a record by hand](records.md#editing-a-record-by-hand) for what it
+looks at.
+
+## adrlog generate
+
+```text
+adrlog generate toc [-i <FILE>] [-o <FILE>] [-p <PREFIX>]
+adrlog generate graph [-p <PREFIX>] [-e <EXT>]
+```
+
+Prints a table of contents in Markdown, or a graph of the records for
+Graphviz. See [Reports](publishing.md#reports).
+
+## adrlog mdbook
+
+```text
+adrlog mdbook
+adrlog mdbook supports <RENDERER>
+```
+
+The mdBook preprocessor. mdBook runs both forms itself once the preprocessor
+is enabled in `book.toml`: see
+[Publishing the records](publishing.md#in-an-mdbook).
+
+## Environment variables
+
+| Variable | Effect |
+|---|---|
+| `ADR_DIR` | The ADR directory, as with `--dir`. |
+| `ADR_DATE` | The date for new records, as `YYYY-MM-DD`, in place of today. |
+| `VISUAL`, `EDITOR` | The editor that `adrlog new` opens a record in. `VISUAL` comes first. It may include options, as in `code --wait`. |
+
+## Exit status
+
+| Status | Meaning |
+|---|---|
+| 0 | The command did what it was asked. |
+| 1 | The command failed, or `adrlog check` found a problem. The reason is on standard error. |
+| 2 | The command line was not valid. |

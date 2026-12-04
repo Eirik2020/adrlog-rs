@@ -1,0 +1,97 @@
+# Working on adrlog
+
+## Build and run
+
+You need a Rust toolchain, 1.88 or later, and git.
+
+```sh
+cargo build
+cargo run -- list          # runs the tool from source; this lists its own records
+cargo install --path .     # installs the `adrlog` binary
+```
+
+## Tests
+
+```sh
+cargo test
+```
+
+There are two kinds of tests:
+
+- **Unit tests** are at the bottom of the file they test, in a `tests`
+  module. They cover single functions, such as parsing front matter or
+  finding the marker in a chapter.
+- **End-to-end tests** are in `tests/cli.rs`. Each one runs the built `adrlog`
+  binary in a temporary project and checks what it printed and what is in
+  the files. The date and the git user name are fixed, so the result does
+  not depend on the day or the machine.
+
+A change in what a command does needs an end-to-end test. A bug fix needs a
+test that fails without the fix.
+
+## Format, lints and doc comments
+
+```sh
+cargo fmt
+cargo clippy --all-targets
+```
+
+Both must be clean.
+
+Every item has a doc comment, private ones included, and every module starts
+with a block that says what the module is for. To find what is missing:
+
+```sh
+cargo clippy -- -W clippy::missing_docs_in_private_items
+```
+
+To read the doc comments as pages:
+
+```sh
+cargo doc --no-deps --open
+```
+
+The doc comments on the commands and options in `src/main.rs` are the help
+texts that `adrlog --help` prints. Write those for users of the tool.
+
+## This book
+
+The book is in `docs/`, and its chapters are in `docs/src/`. Build it with
+[mdBook](https://rust-lang.github.io/mdBook/) 0.5:
+
+```sh
+mdbook serve docs --open
+```
+
+The book uses the `adrlog` preprocessor from source: `docs/book.toml` runs it
+with `cargo run`, so the last chapter always shows what the current code
+makes of the records in `docs/adr`. The output goes to `docs/book`, which git
+ignores.
+
+When you change what a command does, update the user guide in the same
+change.
+
+## Conventions
+
+**Stay close to adr-tools.** Commands, options and defaults follow
+[adr-tools](https://github.com/npryce/adr-tools) unless there is a reason to
+differ. The differences that exist are deliberate, and
+[Why it exists](index.md#why-it-exists) lists them.
+
+**Record decisions with the tool.** A decision about how `adrlog` works gets a
+record in `docs/adr`, made with `adrlog` itself:
+
+```sh
+cargo run -- tag list
+cargo run -- new --tags cli "Print paths relative to the current directory"
+```
+
+- If an AI agent made the decision, add `--agent`. The owner is still the
+  person whose session it is.
+- Use a tag from `adrlog tag list`. Make a new one with `adrlog tag new` only if
+  none fits.
+- Keep the record to one page.
+- When a decision replaces an earlier one, use `--supersedes`. Do not edit
+  the old record.
+
+**Check the records.** `cargo run -- check` must print nothing.

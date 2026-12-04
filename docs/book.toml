@@ -1,0 +1,21 @@
+[book]
+language = "en"
+src = "src"
+title = "adrlog Documentation"
+
+[output.html]
+git-repository-url = "https://github.com/Eirik2020/adrlog-rs"
+
+[build]
+extra-watch-dirs = ["adr"]
+
+# Inside this repository the preprocessor runs from source. Other projects
+# install the `adrlog` binary and use `command = "adrlog mdbook"`.
+[preprocessor.adrlog]
+command = "cargo run --quiet -- mdbook"
+
+# Keep the sidebar short: sub-chapters below the first level, such as the
+# superseded records, stay folded until opened.
+[output.html.fold]
+enable = true
+level = 1
