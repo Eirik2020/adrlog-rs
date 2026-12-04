@@ -1,20 +1,24 @@
 # Command reference
 
-Every command also explains itself: run `adrlog help`, or `adrlog <command> --help`.
+Every command also explains itself: run `adrlog help`, or
+`adrlog <command> --help`.
 
 | Command | What it does |
 |---|---|
-| [`adrlog init`](#adr-init) | Creates the ADR directory and the first record. |
-| [`adrlog new`](#adr-new) | Creates a record. |
-| [`adrlog list`](#adr-list) | Lists the records. |
-| [`adrlog show`](#adr-show) | Prints a record. |
-| [`adrlog status`](#adr-status) | Changes the status of a record. |
-| [`adrlog supersede`](#adr-supersede) | Marks a record as replaced by another record. |
-| [`adrlog link`](#adr-link) | Links two records. |
-| [`adrlog tag`](#adr-tag) | Lists the tags, or makes a new one. |
-| [`adrlog check`](#adr-check) | Reports records that are invalid or inconsistent. |
-| [`adrlog generate`](#adr-generate) | Prints a table of contents or a graph. |
-| [`adrlog mdbook`](#adr-mdbook) | Adds the records to an mdBook. |
+| [`adrlog init`](#adrlog-init) | Creates the ADR directory and the first record. |
+| [`adrlog new`](#adrlog-new) | Creates a record. |
+| [`adrlog list`](#adrlog-list) | Lists the records. |
+| [`adrlog show`](#adrlog-show) | Prints a record. |
+| [`adrlog status`](#adrlog-status) | Changes the status of a record. |
+| [`adrlog supersede`](#adrlog-supersede) | Marks a record as replaced by another record. |
+| [`adrlog link`](#adrlog-link) | Links two records. |
+| [`adrlog tag`](#adrlog-tag) | Lists the tags, or makes a new one. |
+| [`adrlog config`](#adrlog-config) | Shows the settings of the project, or changes one. |
+| [`adrlog check`](#adrlog-check) | Reports records that are invalid or inconsistent. |
+| [`adrlog generate`](#adrlog-generate) | Prints a table of contents or a graph. |
+| [`adrlog completions`](#adrlog-completions) | Prints a script that makes a shell complete `adrlog` commands. |
+| [`adrlog man`](#adrlog-man) | Writes the manual pages of `adrlog`. |
+| [`adrlog mdbook`](#adrlog-mdbook) | Adds the records to an mdBook. |
 
 ## Options for every command
 
@@ -25,7 +29,7 @@ variable `ADR_DIR`, and without that it finds the directory itself: see
 ## adrlog init
 
 ```text
-adrlog init [DIR]
+adrlog init [--date <YYYY-MM-DD>] [DIR]
 ```
 
 Creates the ADR directory and record 1, "Record architecture decisions", and
@@ -53,7 +57,8 @@ given as several words without quotes.
 |---|---|
 | `-s`, `--supersedes <ID>` | The new record replaces record `ID`. Can be given more than once. See [Superseding](relations.md#superseding). |
 | `-l`, `--link <TARGET:LINK:REVERSE-LINK>` | Links the new record to record `TARGET`. Can be given more than once. See [Links](relations.md#links). |
-| `--status <STATUS>` | The status to start with. The default is `accepted`. |
+| `--status <STATUS>` | The status to start with: `proposed`, `accepted`, `rejected` or `deprecated`. The default is `accepted`. |
+| `--date <YYYY-MM-DD>` | The date of the record. The default is today. |
 | `--agent` | Records `Agent` as the decider. See [Owner and decider](records.md#owner-and-decider). |
 | `-t`, `--tags <TAGS>` | Tags for the record, separated by commas. Each one has to be in the [list of tags](tags.md). |
 | `--no-edit` | Does not open the record in an editor. |
@@ -127,6 +132,20 @@ records that use each and its description.
 `adrlog tag new` adds a tag to the list. It fails if the tag already exists.
 See [Tags](tags.md).
 
+## adrlog config
+
+```text
+adrlog config list
+adrlog config set <NAME> <VALUE>
+```
+
+`adrlog config list` prints the settings of the project with their values.
+
+`adrlog config set` changes a setting. `NAME` is one of the names that
+`adrlog config list` prints. The value goes to the `config.yaml` file in the
+ADR directory, which is created if the project has none. See
+[Settings](records.md#settings).
+
 ## adrlog check
 
 ```text
@@ -138,6 +157,10 @@ with status 1 if it found anything. It prints nothing if all is well. See
 [Editing a record by hand](records.md#editing-a-record-by-hand) for what it
 looks at.
 
+It also reports a record that is longer than the project allows. The limit
+is 1000 words unless the [settings](records.md#settings) of the project say
+otherwise.
+
 ## adrlog generate
 
 ```text
@@ -147,6 +170,32 @@ adrlog generate graph [-p <PREFIX>] [-e <EXT>]
 
 Prints a table of contents in Markdown, or a graph of the records for
 Graphviz. See [Reports](publishing.md#reports).
+
+## adrlog completions
+
+```text
+adrlog completions <SHELL>
+```
+
+Prints a script that makes a shell complete the commands and options of
+`adrlog` when you press Tab. `SHELL` is `bash`, `zsh`, `fish`, `powershell`
+or `elvish`. See
+[Complete commands with Tab](getting-started.md#complete-commands-with-tab)
+for how to load the script.
+
+The script completes commands, options and fixed values, such as the
+statuses. It does not complete record ids or tags.
+
+## adrlog man
+
+```text
+adrlog man <DIR>
+```
+
+Writes the manual pages of `adrlog` to `DIR`, which it creates if needed.
+There is one page for `adrlog` and one for each command, such as
+`adrlog-new.1`. This is meant for packaging `adrlog`. To read a page
+without installing it, run `man <DIR>/adrlog.1`.
 
 ## adrlog mdbook
 
@@ -164,7 +213,7 @@ is enabled in `book.toml`: see
 | Variable | Effect |
 |---|---|
 | `ADR_DIR` | The ADR directory, as with `--dir`. |
-| `ADR_DATE` | The date for new records, as `YYYY-MM-DD`, in place of today. |
+| `ADR_DATE` | The date for new records, as with `--date`. adr-tools reads the same variable. |
 | `VISUAL`, `EDITOR` | The editor that `adrlog new` opens a record in. `VISUAL` comes first. It may include options, as in `code --wait`. |
 
 ## Exit status

@@ -31,18 +31,20 @@ use std::path::{Path, PathBuf};
 use std::process::{self, ExitCode};
 
 use anyhow::{Context, Result, bail};
-use clap::{Parser, Subcommand};
+use clap::builder::{PossibleValuesParser, TypedValueParser};
+use clap::{CommandFactory, Parser, Subcommand, ValueEnum, ValueHint};
+use jiff::civil::Date;
 use mdbook_preprocessor::Preprocessor;
 
 use adr::Status;
-use store::{NewAdr, NewLink, Store};
+use store::{NewAdr, NewLink, Setting, Store};
 
 /// Create and maintain architecture decision records.
 #[derive(Parser)]
 #[command(name = "adrlog", version)]
 struct Cli {
     /// ADR directory [default: named by .adr-dir, or docs/adr, at or above the current directory]
-    #[arg(long, global = true, env = "ADR_DIR", value_name = "DIR")]
+    #[arg(long, global = true, env = "ADR_DIR", value_name = "DIR", value_hint = ValueHint::DirPath)]
     dir: Option<PathBuf>,
 
     /// The command to run
@@ -56,7 +58,11 @@ enum Command {
     /// Create the ADR directory and the first record
     Init {
         /// Directory for the records, remembered in a .adr-dir file [default: the one .adr-dir names, or docs/adr]
+        #[arg(value_hint = ValueHint::DirPath)]
         dir: Option<PathBuf>,
+        /// Date of the record [default: today]
+        #[arg(long, env = "ADR_DATE", value_name = "YYYY-MM-DD")]
+        date: Option<Date>,
     },
     /// Create a new record
     New {
@@ -70,8 +76,11 @@ enum Command {
         #[arg(short, long = "link", value_name = "TARGET:LINK:REVERSE-LINK", value_parser = parse_new_link)]
         links: Vec<NewLink>,
         /// Status of the new record
-        #[arg(long, value_enum, default_value_t = Status::Accepted)]
+        #[arg(long, default_value_t = Status::Accepted, value_parser = settable_status())]
         status: Status,
+        /// Date of the record [default: today]
+        #[arg(long, env = "ADR_DATE", value_name = "YYYY-MM-DD")]
+        date: Option<Date>,
         /// The decision was made by an agent, not by the owner of the session
         #[arg(long)]
         agent: bool,
@@ -100,8 +109,8 @@ enum Command {
     Status {
         /// Id of the record
         id: u32,
-        /// The new status
-        #[arg(value_enum)]
+        /// The new status; to mark a record as superseded, use `adrlog supersede`
+        #[arg(value_parser = settable_status())]
         status: Status,
     },
     /// Mark a record as superseded by another existing record
@@ -135,8 +144,26 @@ enum Command {
         #[command(subcommand)]
         command: TagCommand,
     },
-    /// Check that the records are valid and consistent
+    /// Show the settings of the project, or change one
+    Config {
+        /// What to do with the settings
+        #[command(subcommand)]
+        command: ConfigCommand,
+    },
+    /// Check that the records are valid and not too long
     Check,
+    /// Print a script that makes a shell complete `adrlog` commands and options
+    Completions {
+        /// The shell that the script is for
+        #[arg(value_enum)]
+        shell: clap_complete::Shell,
+    },
+    /// Write the manual pages of `adrlog` to a directory
+    Man {
+        /// Directory for the pages; it is created if it does not exist
+        #[arg(value_hint = ValueHint::DirPath)]
+        dir: PathBuf,
+    },
     /// Run as an mdBook preprocessor
     Mdbook {
         /// Without a command: read a book from stdin and print it with the records added
@@ -159,16 +186,31 @@ enum TagCommand {
     },
 }
 
+/// The commands of `adrlog config`.
+#[derive(Subcommand)]
+enum ConfigCommand {
+    /// List the settings with their values
+    List,
+    /// Change a setting, as in `adrlog config set max_words 500`
+    Set {
+        /// Name of the setting
+        #[arg(value_enum)]
+        name: Setting,
+        /// The new value
+        value: String,
+    },
+}
+
 /// The reports of `adrlog generate`.
 #[derive(Subcommand)]
 enum Report {
     /// Print a table of contents in Markdown
     Toc {
         /// Markdown file to put before the table of contents
-        #[arg(short, long, value_name = "FILE")]
+        #[arg(short, long, value_name = "FILE", value_hint = ValueHint::FilePath)]
         intro: Option<PathBuf>,
         /// Markdown file to put after the table of contents
-        #[arg(short, long, value_name = "FILE")]
+        #[arg(short, long, value_name = "FILE", value_hint = ValueHint::FilePath)]
         outro: Option<PathBuf>,
         /// Text to put before the file name in each link
         #[arg(short = 'p', long, value_name = "PREFIX", default_value = "")]
@@ -217,9 +259,9 @@ fn run(cli: Cli) -> Result<ExitCode> {
     };
 
     match cli.command {
-        Command::Init { dir } => {
+        Command::Init { dir, date } => {
             let owner = session_owner()?;
-            let date = today()?;
+            let date = date.unwrap_or_else(today);
             let (store, dir) = Store::init(dir.or(cli.dir).as_deref())?;
             let path = store.create(NewAdr {
                 title: "Record architecture decisions",
@@ -239,6 +281,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             supersedes,
             links,
             status,
+            date,
             agent,
             tags,
             no_edit,
@@ -253,7 +296,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
             let path = store.create(NewAdr {
                 title: &title,
                 status,
-                date: today()?,
+                date: date.unwrap_or_else(today),
                 owner: &owner,
                 decider: if agent { adr::AGENT } else { &owner },
                 tags: &tags,
@@ -364,6 +407,28 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 }
             }
         }
+        Command::Config { command } => {
+            let store = store()?;
+            match command {
+                ConfigCommand::List => {
+                    let settings = store.settings()?;
+                    let rows: Vec<(String, String, String)> = Setting::value_variants()
+                        .iter()
+                        .map(|&setting| {
+                            (setting.name(), settings.value(setting), setting.meaning())
+                        })
+                        .collect();
+                    let name = rows.iter().map(|row| row.0.len()).max().unwrap_or(0).max(7);
+                    let value = rows.iter().map(|row| row.1.len()).max().unwrap_or(0).max(5);
+                    let mut table = format!("{:<name$}  {:>value$}  MEANING\n", "SETTING", "VALUE");
+                    for (setting, now, meaning) in rows {
+                        let _ = writeln!(table, "{setting:<name$}  {now:>value$}  {meaning}");
+                    }
+                    print(&table)?;
+                }
+                ConfigCommand::Set { name, value } => store.set_setting(name, &value)?,
+            }
+        }
         Command::Check => {
             let problems = store()?.check()?;
             for problem in &problems {
@@ -372,6 +437,18 @@ fn run(cli: Cli) -> Result<ExitCode> {
             if !problems.is_empty() {
                 return Ok(ExitCode::FAILURE);
             }
+        }
+        Command::Completions { shell } => {
+            // clap writes the script from the commands and options above, so
+            // the script never lags behind them.
+            let mut script = Vec::new();
+            clap_complete::generate(shell, &mut Cli::command(), "adrlog", &mut script);
+            print(&String::from_utf8_lossy(&script))?;
+        }
+        Command::Man { dir } => {
+            fs::create_dir_all(&dir)
+                .and_then(|()| clap_mangen::generate_to(Cli::command(), &dir))
+                .with_context(|| format!("cannot write the manual pages to {}", dir.display()))?;
         }
         Command::Mdbook { command } => {
             let preprocessor = book::AdrPreprocessor { dir: cli.dir };
@@ -424,14 +501,29 @@ fn parse_new_link(text: &str) -> Result<NewLink, String> {
     })
 }
 
-/// Today's date, or the one in $ADR_DATE, as in adr-tools.
-fn today() -> Result<jiff::civil::Date> {
-    match env::var("ADR_DATE") {
-        Ok(date) => date
-            .parse()
-            .with_context(|| format!("ADR_DATE is not a date like 2026-12-04: {date}")),
-        Err(_) => Ok(jiff::ZonedDateTime::now().date()),
-    }
+/// Today's date, for a record that is not given one. The date that
+/// adr-tools reads from $ADR_DATE is the `--date` option here, which clap
+/// also fills from that variable.
+fn today() -> Date {
+    jiff::ZonedDateTime::now().date()
+}
+
+/// Accepts the statuses that a command can set. `superseded` is not one of
+/// them, because a record gets it through superseding. It is a hidden value:
+/// the help text and the shell completions leave it out, and giving it
+/// anyway is answered with what to do instead.
+fn settable_status() -> impl TypedValueParser<Value = Status> {
+    let statuses = Status::value_variants().iter().filter_map(|status| {
+        let value = status.to_possible_value()?;
+        Some(value.hide(*status == Status::Superseded))
+    });
+    PossibleValuesParser::new(statuses).try_map(|name| match Status::from_str(&name, false)? {
+        Status::Superseded => Err(
+            "a record becomes superseded through `adrlog supersede` or `adrlog new --supersedes`"
+                .to_string(),
+        ),
+        status => Ok(status),
+    })
 }
 
 /// Prints to stdout. A reader that stops early, as `head` does, is not an
@@ -488,4 +580,16 @@ fn open_in_editor(editor: &str, path: &Path) -> Result<()> {
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_command_line_is_defined_without_mistakes() {
+        // clap checks the definitions for mistakes such as two options with
+        // the same name, which would otherwise only show when `adrlog` runs.
+        Cli::command().debug_assert();
+    }
 }

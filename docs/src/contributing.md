@@ -16,7 +16,7 @@ cargo install --path .     # installs the `adrlog` binary
 cargo test
 ```
 
-There are two kinds of tests:
+There are three kinds of tests:
 
 - **Unit tests** are at the bottom of the file they test, in a `tests`
   module. They cover single functions, such as parsing front matter or
@@ -25,9 +25,18 @@ There are two kinds of tests:
   binary in a temporary project and checks what it printed and what is in
   the files. The date and the git user name are fixed, so the result does
   not depend on the day or the machine.
+- **The examples in this book** are tests too. `tests/book.rs` runs every
+  `console` code block in the chapters: each line that starts with `$` is
+  run, and what it prints has to match the lines below it. An example that
+  no longer matches the tool fails `cargo test`.
 
 A change in what a command does needs an end-to-end test. A bug fix needs a
 test that fails without the fix.
+
+In a chapter, use a `console` block for an example with its output, and a
+`sh` block for commands that are only shown. The examples of a chapter run
+in order in one directory. `tests/book.rs` says what that directory holds
+at the start.
 
 ## Format, lints and doc comments
 
@@ -90,7 +99,8 @@ cargo run -- new --tags cli "Print paths relative to the current directory"
   person whose session it is.
 - Use a tag from `adrlog tag list`. Make a new one with `adrlog tag new` only if
   none fits.
-- Keep the record to one page.
+- Keep the record to one page. `adrlog check` fails on a record of more
+  than 1000 words, but aim for far less.
 - When a decision replaces an earlier one, use `--supersedes`. Do not edit
   the old record.
 

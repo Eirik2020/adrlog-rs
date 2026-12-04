@@ -401,7 +401,7 @@ fn status_changes_only_the_status_line() {
         before.replace("status: accepted", "status: deprecated")
     );
 
-    assert!(fails(project.path(), &["status", "2", "superseded"]).contains("adrlog supersede 2"));
+    assert!(fails(project.path(), &["status", "2", "superseded"]).contains("adrlog supersede"));
 }
 
 #[test]
@@ -454,6 +454,131 @@ fn check_reports_inconsistent_records() {
     assert!(!problems.contains("README.md"));
     // Other commands refuse to work on a directory with an unreadable record.
     assert!(fails(project.path(), &["new", "Use TSN"]).contains("0009-broken.md"));
+}
+
+#[test]
+fn check_limits_the_length_of_a_record() {
+    let project = project();
+    ok(project.path(), &["new", "Use CAN"]);
+    ok(project.path(), &["new", "Use CAN FD"]);
+    let long = "docs/adr/0002-use-can.md";
+    let text = read(project.path(), long).replace("## Context\n", "## Context\n\nword");
+    // Longer than the limit of a project without settings, which is 1000 words.
+    let text = text.replace("\nword", &"\nword".repeat(1000));
+    fs::write(project.path().join(long), &text).unwrap();
+    let problems = fails(project.path(), &["check"]);
+    assert!(problems.contains("0002-use-can.md: the text is 10"));
+    assert!(problems.contains("the limit is 1000 (`max_words` in config.yaml)"));
+    assert_eq!(problems.lines().count(), 1);
+
+    // The project can set another limit, or none.
+    let config = project.path().join("docs/adr/config.yaml");
+    fs::write(&config, "max_words: 2000\n").unwrap();
+    assert_eq!(ok(project.path(), &["check"]), "");
+    fs::write(&config, "max_words: 0\n").unwrap();
+    assert_eq!(ok(project.path(), &["check"]), "");
+    fs::write(&config, "max_words: 20\n").unwrap();
+    let problems = fails(project.path(), &["check"]);
+    assert!(problems.contains("0002-use-can.md: the text is 10"));
+    assert!(problems.contains("0003-use-can-fd.md: the text is "));
+
+    // A superseded record is history: the limit no longer applies to it.
+    fs::write(&config, "# Only comments: every setting has its default.\n").unwrap();
+    ok(project.path(), &["supersede", "2", "--by", "3"]);
+    assert_eq!(ok(project.path(), &["check"]), "");
+
+    // A setting that does not exist is a mistake.
+    fs::write(&config, "max_word: 20\n").unwrap();
+    assert!(fails(project.path(), &["check"]).contains("config.yaml is not valid"));
+}
+
+#[test]
+fn config_shows_and_changes_the_settings() {
+    let project = project();
+    assert_eq!(
+        ok(project.path(), &["config", "list"]),
+        "SETTING    VALUE  MEANING\n\
+         max_words   1000  The most words the text of a record may have; 0 for no limit\n"
+    );
+    // The first change creates the file.
+    assert!(!project.path().join("docs/adr/config.yaml").exists());
+    assert_eq!(
+        ok(project.path(), &["config", "set", "max_words", "500"]),
+        ""
+    );
+    assert_eq!(
+        read(project.path(), "docs/adr/config.yaml"),
+        "max_words: 500\n"
+    );
+    assert!(ok(project.path(), &["config", "list"]).contains("max_words    500  "));
+
+    // A later change replaces only the line of the setting.
+    let config = project.path().join("docs/adr/config.yaml");
+    fs::write(&config, "# One page.\nmax_words: 500\n").unwrap();
+    ok(project.path(), &["config", "set", "max_words", "0"]);
+    assert_eq!(
+        fs::read_to_string(&config).unwrap(),
+        "# One page.\nmax_words: 0\n"
+    );
+
+    assert!(
+        fails(project.path(), &["config", "set", "max_words", "many"]).contains("whole number")
+    );
+    let error = fails(project.path(), &["config", "set", "max_lines", "5"]);
+    assert!(error.contains("possible values: max_words"));
+    // A file that cannot be changed line by line is left as it is.
+    fs::write(&config, "{max_words: 500}\n").unwrap();
+    assert!(fails(project.path(), &["config", "set", "max_words", "9"]).contains("by hand"));
+    assert_eq!(fs::read_to_string(&config).unwrap(), "{max_words: 500}\n");
+}
+
+#[test]
+fn completions_prints_a_script_for_a_shell() {
+    // No ADR directory is needed.
+    let anywhere = tempfile::tempdir().unwrap();
+    for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
+        let script = ok(anywhere.path(), &["completions", shell]);
+        assert!(script.contains("adrlog"), "{shell}");
+        assert!(script.contains("supersede"), "{shell}");
+        assert!(
+            script.contains("max_words") || script.contains("config"),
+            "{shell}"
+        );
+    }
+    assert!(fails(anywhere.path(), &["completions", "cmd"]).contains("possible values"));
+}
+
+#[test]
+fn new_takes_the_date_from_an_option_or_the_environment() {
+    let project = project();
+    // The helper sets ADR_DATE, as adr-tools reads it.
+    ok(project.path(), &["new", "Use CAN"]);
+    assert!(read(project.path(), "docs/adr/0002-use-can.md").contains("date: 2026-01-02\n"));
+    // The option wins.
+    ok(
+        project.path(),
+        &["new", "--date", "2025-06-30", "Use CAN FD"],
+    );
+    assert!(read(project.path(), "docs/adr/0003-use-can-fd.md").contains("date: 2025-06-30\n"));
+    assert!(fails(project.path(), &["new", "--date", "tomorrow", "Use TSN"]).contains("--date"));
+    assert!(!project.path().join("docs/adr/0004-use-tsn.md").exists());
+}
+
+#[test]
+fn man_writes_a_page_for_every_command() {
+    // No ADR directory is needed.
+    let anywhere = tempfile::tempdir().unwrap();
+    assert_eq!(ok(anywhere.path(), &["man", "pages/man1"]), "");
+    let page = read(anywhere.path(), "pages/man1/adrlog.1");
+    assert!(page.contains("Create and maintain architecture decision records"));
+    let page = read(anywhere.path(), "pages/man1/adrlog-new.1");
+    assert!(page.contains("supersedes"));
+    assert!(
+        anywhere
+            .path()
+            .join("pages/man1/adrlog-config-set.1")
+            .is_file()
+    );
 }
 
 #[test]

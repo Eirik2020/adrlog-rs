@@ -1,6 +1,6 @@
 # How the code is organised
 
-`adrlog` is one binary crate of about 2,500 lines. This chapter is the map. The
+`adrlog` is one binary crate of about 2,700 lines. This chapter is the map. The
 details are in the doc comments: every module starts with a description of
 what it is for, and `cargo doc --no-deps --open` shows them as pages.
 
@@ -51,11 +51,15 @@ middle.
 The code keeps a few rules. A change that breaks one of them needs a good
 reason, and probably a [decision record](adr.md).
 
-**The files are the only state.** There is no index, no cache and no
-configuration file besides `.adr-dir`. Every command reads the directory
-again. This keeps the tool honest about records that were edited by hand, and
-the number of records in a project is small enough that speed does not
-matter.
+**The files are the only state.** There is no index and no cache. Every
+command reads the directory again. This keeps the tool honest about records
+that were edited by hand, and the number of records in a project is small
+enough that speed does not matter.
+
+**What a project sets is in the project.** The `.adr-dir` file, the list of
+tags and the settings in `config.yaml` are files in the repository. `adrlog`
+has no configuration file of its own in the home directory of the user, so
+every checkout is checked against the same rules.
 
 **A change to a record touches only the lines it has to.** People write
 records, so `adrlog` does not parse the front matter and write it out again:
@@ -96,7 +100,22 @@ generated under `src`, so there is nothing to commit or to keep in step.
 
 The marker counts only outside code blocks. Otherwise a chapter that explains
 the marker, such as [Publishing the records](publishing.md), would be filled
-with records itself.
+with records itself. `book.rs` leaves that judgement to a Markdown parser,
+[pulldown-cmark](https://docs.rs/pulldown-cmark).
+
+## What clap does
+
+The command line is defined with [clap](https://docs.rs/clap), and several
+things come from those definitions and are not written by hand:
+
+- the help texts, which are the doc comments on the commands and options,
+- the values an option accepts, with the error for any other value,
+- the shell completions (`adrlog completions`) and the manual pages
+  (`adrlog man`),
+- reading `ADR_DIR` and `ADR_DATE` from the environment.
+
+So a new command or option gets all of these by being defined. A unit test
+in `main.rs` lets clap check the definitions for mistakes.
 
 ## Where to make a change
 
@@ -106,4 +125,5 @@ with records itself.
 | Add a front matter field | `FrontMatter` in `adr.rs` to read it, `Draft` in `template.rs` to write it, `Store::check` if it can be wrong, and `page_content` in `book.rs` to show it. |
 | Change the text of a new record | `src/template/record.md`, or `src/template/init.md` for record 1. |
 | Add a check | `Store::check` in `store.rs`, and a case in the test `check_reports_inconsistent_records`. |
+| Add a setting | `Settings` in `store.rs`: the field with its default, a row in `rows`, and the rule for its value in `Store::set_setting`. Add it to the table in [Settings](records.md#settings). |
 | Change the pages in the book | `fill`, `index_table` and `page_content` in `book.rs`. |

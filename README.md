@@ -1,6 +1,6 @@
-# adrlog
+# AdrLog
 
-`adrlog` is a command-line tool for architecture decision records (ADRs):
+`AdrLog` is a command-line tool for architecture decision records (ADRs):
 short Markdown files, kept next to the code, that each record one decision
 and the reasons for it.
 
@@ -85,12 +85,20 @@ superseded and moved to `docs/adr/superseded`.
   in both records.
 - **Checks.** `adrlog check` finds broken front matter, reused ids, links to
   records that do not exist, and more. It is meant for CI.
+- **A length limit.** `adrlog check` also reports a record of more than 1000
+  words, about two pages. A project sets its own limit with
+  `adrlog config set max_words <N>`.
 - **Reports.** `adrlog generate toc` prints a table of contents and
   `adrlog generate graph` prints a Graphviz graph of the records.
 - **mdBook.** `adrlog mdbook` is a preprocessor that adds the records to a
   chapter of an [mdBook](https://rust-lang.github.io/mdBook/).
 
 Run `adrlog help` or `adrlog <command> --help` for all options.
+
+For completion of commands and options with Tab, load the script that
+`adrlog completions <SHELL>` prints, for example with
+`source <(adrlog completions bash)` in `~/.bashrc`. It supports bash, zsh,
+fish, PowerShell and elvish. `adrlog man <DIR>` writes manual pages.
 
 ## Publishing the records in an mdBook
 
@@ -148,7 +156,9 @@ line:
 | [`src/generate.rs`](src/generate.rs) | The table of contents and the graph |
 | [`src/book.rs`](src/book.rs) | The mdBook preprocessor |
 
-`tests/cli.rs` runs the built binary against temporary project directories.
+`tests/cli.rs` runs the built binary against temporary project directories,
+and `tests/book.rs` runs the examples in the book, so that the documentation
+cannot drift from the tool.
 
 ## License
 

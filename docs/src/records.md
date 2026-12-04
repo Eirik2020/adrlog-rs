@@ -119,6 +119,50 @@ Only `adrlog init` creates the directory. Every other command fails if the
 directory does not exist, so a mistyped path does not start a second set of
 records.
 
+## Length
+
+A record should be short enough to read in one sitting. `adrlog check`
+reports a record whose text is longer than 1000 words, which is about two
+pages. The front matter does not count, and superseded records are not
+measured, because they are history.
+
+To change the limit, set `max_words` in the [settings](#settings) of the
+project.
+
+## Settings
+
+A project can change how `adrlog` behaves. There is one setting:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `max_words` | `1000` | The most words the text of a record may have. `0` means that there is no limit. |
+
+`adrlog config list` shows the settings and their values:
+
+```console
+$ adrlog config list
+SETTING    VALUE  MEANING
+max_words   1000  The most words the text of a record may have; 0 for no limit
+```
+
+`adrlog config set` changes one. For example, to limit records to about one
+page:
+
+```sh
+adrlog config set max_words 500
+```
+
+The settings are stored in a `config.yaml` file in the ADR directory, which
+the first `adrlog config set` creates. You can also edit it by hand:
+
+```yaml
+# docs/adr/config.yaml
+max_words: 500
+```
+
+The file is part of the project, so commit it with the records. Everyone who
+works on the project, and CI, then checks against the same limit.
+
 ## Editing a record by hand
 
 The text of a record is yours to write, and you can edit the front matter by
@@ -134,7 +178,8 @@ things:
 - a superseded record outside `superseded/`, or the other way round,
 - a record that supersedes or links to a record that does not exist,
 - a tag that is not in the list of tags,
-- a decider that is neither the owner nor `Agent`.
+- a decider that is neither the owner nor `Agent`,
+- a record that is longer than the [limit](#length).
 
 While a record is invalid, the other commands refuse to run and name the file
 that has to be fixed.

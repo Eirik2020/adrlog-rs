@@ -7,6 +7,7 @@
 //! ├── 0001-record-architecture-decisions.md    records that stand
 //! ├── 0003-use-ethercat.md
 //! ├── tags.yaml                                the tags records can use
+//! ├── config.yaml                              settings, if any are changed
 //! └── superseded/
 //!     └── 0002-use-can.md                      records that were replaced
 //! ```
@@ -15,7 +16,9 @@
 //! ([`Store::discover`]), reads the records ([`Store::load`]) and makes the
 //! changes behind the commands: [`Store::init`], [`Store::create`],
 //! [`Store::set_status`], [`Store::supersede`], [`Store::link`] and
-//! [`Store::new_tag`]. [`Store::check`] reports what is inconsistent.
+//! [`Store::new_tag`] and [`Store::set_setting`]. [`Store::check`] reports
+//! what is inconsistent, and what is longer than the [`Settings`] of the
+//! project allow.
 //!
 //! Rules this module keeps:
 //!
@@ -42,7 +45,9 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+use clap::ValueEnum;
 use jiff::civil::Date;
+use serde::Deserialize;
 
 use crate::adr::{self, Adr, Status};
 use crate::template::Draft;
@@ -55,6 +60,79 @@ pub const DIR_FILE: &str = ".adr-dir";
 pub const TAGS_FILE: &str = "tags.yaml";
 /// Subdirectory that holds the superseded records.
 pub const SUPERSEDED_DIR: &str = "superseded";
+/// File in the ADR directory that holds the settings of the project.
+pub const CONFIG_FILE: &str = "config.yaml";
+
+/// The settings of a project, from the config file in the ADR directory.
+/// The file is optional, and a setting it does not name keeps its default.
+#[derive(Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Settings {
+    /// The most words the text of a record may have, not counting the front
+    /// matter. 0 means that there is no limit.
+    pub max_words: usize,
+}
+
+impl Default for Settings {
+    /// The settings of a project without a config file. The limit is about
+    /// two pages of text.
+    fn default() -> Settings {
+        Settings { max_words: 1000 }
+    }
+}
+
+/// The settings by name. The names are the keys of the config file, and the
+/// comments are what `adrlog config` says about each setting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Setting {
+    /// The most words the text of a record may have; 0 for no limit
+    #[value(name = "max_words")]
+    MaxWords,
+}
+
+impl Setting {
+    /// The name of the setting, as in the config file.
+    pub fn name(self) -> String {
+        let value = self.to_possible_value().expect("no setting is hidden");
+        value.get_name().to_string()
+    }
+
+    /// What the setting means, in a few words.
+    pub fn meaning(self) -> String {
+        let value = self.to_possible_value().expect("no setting is hidden");
+        value
+            .get_help()
+            .map(ToString::to_string)
+            .unwrap_or_default()
+    }
+
+    /// Checks a new value for the setting and returns it as it is written in
+    /// the config file.
+    fn parse(self, value: &str) -> Result<String> {
+        match self {
+            Setting::MaxWords => value
+                .trim()
+                .parse::<usize>()
+                .map(|words| words.to_string())
+                .ok()
+                .with_context(|| {
+                    format!(
+                        "`{value}` is not a value for `{}`: give a whole number, or 0 for no limit",
+                        self.name()
+                    )
+                }),
+        }
+    }
+}
+
+impl Settings {
+    /// The value of a setting, as it is written in the config file.
+    pub fn value(&self, setting: Setting) -> String {
+        match setting {
+            Setting::MaxWords => self.max_words.to_string(),
+        }
+    }
+}
 
 /// What is known about a new record before it gets an id.
 pub struct NewAdr<'a> {
@@ -420,11 +498,7 @@ impl Store {
 
         self.require_dir()?;
         let path = self.tags_file();
-        let mut text = match fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(err) => return Err(err).with_context(|| format!("cannot read {}", path.display())),
-        };
+        let mut text = read_or_empty(&path)?;
         if !text.is_empty() && !text.ends_with('\n') {
             text.push('\n');
         }
@@ -441,10 +515,67 @@ impl Store {
         fs::write(&path, text).with_context(|| format!("cannot write {}", path.display()))
     }
 
-    /// Lists everything that is inconsistent in the directory.
+    /// The settings of the project: the defaults, changed by what the
+    /// config file sets.
+    pub fn settings(&self) -> Result<Settings> {
+        let path = self.dir.join(CONFIG_FILE);
+        if !path.is_file() {
+            return Ok(Settings::default());
+        }
+        let text =
+            fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))?;
+        let settings: Option<Settings> = serde_yaml_ng::from_str(&text)
+            .with_context(|| format!("{} is not valid", path.display()))?;
+        Ok(settings.unwrap_or_default())
+    }
+
+    /// Changes one setting in the config file, which is created if the
+    /// project has none yet. Only the line of that setting changes, so that
+    /// comments in the file stay.
+    pub fn set_setting(&self, setting: Setting, value: &str) -> Result<()> {
+        self.require_dir()?;
+        // Refuses a config file that is not valid as it is.
+        self.settings()?;
+        let (name, value) = (setting.name(), setting.parse(value)?);
+
+        let path = self.dir.join(CONFIG_FILE);
+        let old = read_or_empty(&path)?;
+        let (prefix, line) = (format!("{name}:"), format!("{name}: {value}\n"));
+        let mut text = String::new();
+        let mut replaced = false;
+        for old_line in old.split_inclusive('\n') {
+            if !replaced && old_line.starts_with(&prefix) {
+                text.push_str(&line);
+                replaced = true;
+            } else {
+                text.push_str(old_line);
+            }
+        }
+        if !replaced {
+            if !text.is_empty() && !text.ends_with('\n') {
+                text.push('\n');
+            }
+            text.push_str(&line);
+        }
+        // Replacing one line only works for a file written one setting per
+        // line. Check before the file is changed.
+        let set = serde_yaml_ng::from_str::<Option<Settings>>(&text)
+            .is_ok_and(|settings| settings.unwrap_or_default().value(setting) == value);
+        if !set {
+            bail!(
+                "cannot change {} as it is written; set `{name}` by hand",
+                path.display()
+            );
+        }
+        fs::write(&path, text).with_context(|| format!("cannot write {}", path.display()))
+    }
+
+    /// Lists everything that is inconsistent in the directory, and every
+    /// record that is longer than the settings allow.
     pub fn check(&self) -> Result<Vec<String>> {
         let (adrs, mut problems) = self.scan()?;
         let tags = self.tags()?;
+        let settings = self.settings()?;
         let by_id: BTreeMap<u32, &Adr> = adrs.iter().map(|adr| (adr.meta.id, adr)).collect();
 
         for adr in &adrs {
@@ -463,6 +594,14 @@ impl Store {
                     adr.meta.status
                 )),
                 _ => {}
+            }
+            // A superseded record is history, so the limit does not apply.
+            let words = adr.body.split_whitespace().count();
+            if !superseded && settings.max_words > 0 && words > settings.max_words {
+                problem(format!(
+                    "the text is {words} words long, and the limit is {} (`max_words` in {CONFIG_FILE})",
+                    settings.max_words
+                ));
             }
             if superseded && adr.meta.superseded_by.is_empty() {
                 problem("superseded, but `superseded_by` is not set".to_string());
@@ -600,6 +739,15 @@ fn parse_tags(text: &str) -> Result<Vec<Tag>> {
             description: description.unwrap_or_default(),
         })
         .collect())
+}
+
+/// Reads a file that does not have to exist: a missing file reads as empty.
+fn read_or_empty(path: &Path) -> Result<String> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(text),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        Err(err) => Err(err).with_context(|| format!("cannot read {}", path.display())),
+    }
 }
 
 /// The current directory, from which the directory of the project is found.

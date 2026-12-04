@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use mdbook_preprocessor::book::{Book, BookItem, Chapter, SectionNumber};
 use mdbook_preprocessor::{Preprocessor, PreprocessorContext};
+use pulldown_cmark::{Event, Parser};
 
 use crate::adr::{Adr, Status, escape_markdown};
 use crate::store::{self, Store};
@@ -99,41 +100,22 @@ impl AdrPreprocessor {
 /// a code block, or indented as far as a code block does not count, so that
 /// a chapter can show the marker as an example without being filled.
 fn marker_line(content: &str) -> Option<Range<usize>> {
-    // The fence that opened the code block the line is in.
-    let mut fence: Option<(char, usize)> = None;
-    let mut start = 0;
-    for line in content.split_inclusive('\n') {
-        let end = start + line.len();
-        let text = line.trim();
-        let indented = line.starts_with("    ") || line.starts_with('\t');
-        match fence {
-            // Only a fence of the same kind, at least as long, closes it.
-            Some((mark, length)) => {
-                if text.chars().all(|c| c == mark) && text.chars().count() >= length {
-                    fence = None;
-                }
-            }
-            None if indented => {}
-            None => {
-                fence = opening_fence(text);
-                if fence.is_none() && text == MARKER {
-                    return Some(start..end);
-                }
-            }
-        }
-        start = end;
-    }
-    None
-}
-
-/// The fence that this line opens a code block with, if it does: the
-/// character, a backtick or a tilde, and how many of them.
-fn opening_fence(text: &str) -> Option<(char, usize)> {
-    let mark = text.chars().next().filter(|c| matches!(c, '`' | '~'))?;
-    let length = text.chars().take_while(|&c| c == mark).count();
-    // A line with more backticks after the first run is inline code.
-    let inline = mark == '`' && text[length..].contains('`');
-    (length >= 3 && !inline).then_some((mark, length))
+    Parser::new(content)
+        .into_offset_iter()
+        .find_map(|(event, at)| {
+            // To the Markdown parser, a comment on a line of its own is a
+            // block of HTML. A comment in running text is inline HTML, and
+            // one in a code block is code.
+            let Event::Html(_) = event else {
+                return None;
+            };
+            let start = content[..at.start].rfind('\n').map_or(0, |end| end + 1);
+            let end = content[at.start..]
+                .find('\n')
+                .map_or(content.len(), |end| at.start + end + 1);
+            // Not `> <!-- adr -->` or `- <!-- adr -->`: the line holds nothing else.
+            (content[start..end].trim() == MARKER).then_some(start..end)
+        })
 }
 
 /// Name of the sub-chapter that holds the superseded records.

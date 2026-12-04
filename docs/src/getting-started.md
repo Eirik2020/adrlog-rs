@@ -47,7 +47,8 @@ Write the three sections:
 - **Consequences**: what becomes easier and what becomes harder. List all of
   them, not only the good ones.
 
-Keep a record short. One page is a good limit.
+Keep a record short. One page is a good length, and `adrlog check` reports
+a record of more than about two pages. See [Length](records.md#length).
 
 ## Replace a decision
 
@@ -83,6 +84,23 @@ $ adrlog check
 `adrlog check` prints nothing when all is well. Otherwise it lists what is wrong
 and exits with an error, which makes it a good step in CI. Run it after you
 have edited front matter by hand.
+
+## Complete commands with Tab
+
+`adrlog` can make your shell complete its commands and options when you
+press Tab. `adrlog completions <SHELL>` prints the script for that. Load it
+when the shell starts:
+
+| Shell | Add this line to | Line |
+|---|---|---|
+| bash | `~/.bashrc` | `source <(adrlog completions bash)` |
+| zsh | `~/.zshrc`, after `compinit` | `source <(adrlog completions zsh)` |
+| fish | `~/.config/fish/config.fish` | `adrlog completions fish \| source` |
+| PowerShell | your profile | `adrlog completions powershell \| Out-String \| Invoke-Expression` |
+
+Open a new shell, type `adrlog su` and press Tab: the shell completes it to
+`adrlog supersede`. Fixed values are completed too, such as the statuses
+after `adrlog status 3`. Record ids and tags are not.
 
 ## Next
 
