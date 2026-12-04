@@ -109,3 +109,11 @@ cargo run -- new --tags cli "Print paths relative to the current directory"
   the old record.
 
 **Check the records.** `cargo run -- check` must print nothing.
+
+**Keep the skill in step.** `.claude/skills/adrlog-record-writing/SKILL.md`
+tells an AI agent how to write records. Agents that work in this repository
+load it, and `adrlog skill` prints the same file for users. When a command
+or a rule for records changes, update the skill in the same change.
+
+What only this project wants, such as the one-page aim, is not in the skill.
+It is in `docs/adr/conventions.md`, which the skill tells agents to read.

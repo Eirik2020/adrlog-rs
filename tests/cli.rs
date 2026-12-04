@@ -16,6 +16,11 @@ use tempfile::TempDir;
 /// Runs `adrlog` in `project` with a fixed date and git user name, so that the
 /// result does not depend on the day or the machine.
 fn adrlog(project: &Path, args: &[&str]) -> Output {
+    adrlog_with(project, args, &[])
+}
+
+/// Like [`adrlog`], with environment variables set on top of the fixed ones.
+fn adrlog_with(project: &Path, args: &[&str], env: &[(&str, &str)]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_adrlog"))
         .args(args)
         .current_dir(project)
@@ -25,6 +30,7 @@ fn adrlog(project: &Path, args: &[&str]) -> Output {
         .env("GIT_CONFIG_COUNT", "1")
         .env("GIT_CONFIG_KEY_0", "user.name")
         .env("GIT_CONFIG_VALUE_0", "Test Owner")
+        .envs(env.iter().copied())
         .output()
         .unwrap()
 }
@@ -512,13 +518,14 @@ fn config_shows_and_changes_the_settings() {
     );
     assert!(ok(project.path(), &["config", "list"]).contains("max_words    500  "));
 
-    // A later change replaces only the line of the setting.
+    // A later change replaces only the line of the setting, and keeps the
+    // line endings of the file.
     let config = project.path().join("docs/adr/config.yaml");
-    fs::write(&config, "# One page.\nmax_words: 500\n").unwrap();
+    fs::write(&config, "# One page.\r\nmax_words: 500\r\n").unwrap();
     ok(project.path(), &["config", "set", "max_words", "0"]);
     assert_eq!(
         fs::read_to_string(&config).unwrap(),
-        "# One page.\nmax_words: 0\n"
+        "# One page.\r\nmax_words: 0\r\n"
     );
 
     assert!(
@@ -561,7 +568,26 @@ fn new_takes_the_date_from_an_option_or_the_environment() {
     );
     assert!(read(project.path(), "docs/adr/0003-use-can-fd.md").contains("date: 2025-06-30\n"));
     assert!(fails(project.path(), &["new", "--date", "tomorrow", "Use TSN"]).contains("--date"));
+    // Only the form that is written to the record is accepted.
+    let error = fails(project.path(), &["new", "--date", "20250630", "Use TSN"]);
+    assert!(error.contains("a date like 2026-12-04"));
     assert!(!project.path().join("docs/adr/0004-use-tsn.md").exists());
+}
+
+#[test]
+fn empty_environment_variables_are_the_same_as_none() {
+    let project = project();
+    let env = [("ADR_DATE", ""), ("ADR_DIR", "")];
+    let output = adrlog_with(project.path(), &["new", "Use CAN"], &env);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    // The record is in the directory that was found, with today's date.
+    let text = read(project.path(), "docs/adr/0002-use-can.md");
+    assert!(!text.contains("date: 2026-01-02\n"));
+    assert!(text.contains("\ndate: 20"));
 }
 
 #[test]
@@ -582,6 +608,20 @@ fn man_writes_a_page_for_every_command() {
 }
 
 #[test]
+fn skill_prints_the_skill_for_agents() {
+    // No ADR directory is needed.
+    let anywhere = tempfile::tempdir().unwrap();
+    let skill = ok(anywhere.path(), &["skill"]);
+    assert!(skill.starts_with("---\nname: adrlog-record-writing\ndescription: "));
+    // It is the skill that this repository uses itself.
+    let own = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/.claude/skills/adrlog-record-writing/SKILL.md"
+    );
+    assert_eq!(skill, fs::read_to_string(own).unwrap());
+}
+
+#[test]
 fn commands_need_an_adr_directory() {
     let project = tempfile::tempdir().unwrap();
     assert!(fails(project.path(), &["list"]).contains("run `adrlog init` first"));
@@ -599,6 +639,11 @@ fn init_does_not_start_a_second_set_of_records() {
     );
     assert!(first.contains("`doc/decisions/superseded`"));
 
+    // `--dir` names the directory too, before or after the command.
+    let other = tempfile::tempdir().unwrap();
+    ok(other.path(), &["init", "--dir", "decisions"]);
+    assert_eq!(read(other.path(), ".adr-dir"), "decisions\n");
+
     // Without a directory, init finds the project as the other commands do.
     assert!(fails(project.path(), &["init"]).contains("already contains records"));
     let nested = project.path().join("src");
@@ -611,6 +656,9 @@ fn init_does_not_start_a_second_set_of_records() {
 #[test]
 fn only_init_creates_the_directory() {
     let project = project();
+    // Also a command that only reads the settings needs the directory.
+    let error = fails(project.path(), &["--dir", "docs/adrs", "config", "list"]);
+    assert!(error.contains("there is no ADR directory at docs/adrs"));
     let error = fails(project.path(), &["--dir", "docs/adrs", "new", "Use CAN"]);
     assert!(error.contains("there is no ADR directory at docs/adrs"));
     assert!(

@@ -5,7 +5,7 @@
 You need a Rust toolchain (1.88 or later) and git.
 
 ```sh
-cargo install --git https://github.com/Eirik2020/adrlog-rs
+cargo install adrlog
 ```
 
 This installs one binary, `adrlog`.
@@ -99,8 +99,9 @@ when the shell starts:
 | PowerShell | your profile | `adrlog completions powershell \| Out-String \| Invoke-Expression` |
 
 Open a new shell, type `adrlog su` and press Tab: the shell completes it to
-`adrlog supersede`. Fixed values are completed too, such as the statuses
-after `adrlog status 3`. Record ids and tags are not.
+`adrlog supersede`. In bash, zsh and fish, the fixed values of an option
+are completed too, such as the statuses after `adrlog new --status`. Record
+ids and tags are not completed.
 
 ## Next
 

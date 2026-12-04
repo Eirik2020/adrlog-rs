@@ -101,10 +101,14 @@ picture:
 adrlog generate graph | dot -Tsvg > graph.svg
 ```
 
-There is a node for every record, and an arrow for every record that
-supersedes another and for every link. A link is stored in both records, but
-the graph draws it once: it leaves out the direction whose name ends in "by",
-such as "Amended by".
+There is a node for every record, in the order of their ids, with a dotted
+arrow from each record to the next. A solid arrow shows that a record
+supersedes another, or links to it.
+
+A link is stored in both records. The graph leaves out the direction whose
+name ends in "by", such as "Amended by", so that such a link is drawn once.
+A link whose two names both do not end in "by", such as "Relates to" in
+both records, is drawn in both directions.
 
 Each node links to the published page of its record, which is the file name
 with `.html` in place of `.md`.

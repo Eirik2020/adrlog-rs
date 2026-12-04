@@ -185,6 +185,18 @@ fn fill(chapter: &mut Chapter, marker: Range<usize>, adrs: &[Adr]) {
     chapter
         .sub_items
         .extend(pages.into_iter().map(BookItem::Chapter));
+    // The table needs an empty line on both sides, or the text next to the
+    // marker would become part of it.
+    let (before, after) = (
+        &chapter.content[..marker.start],
+        &chapter.content[marker.end..],
+    );
+    if !before.is_empty() && !before.ends_with("\n\n") {
+        index.insert(0, '\n');
+    }
+    if !after.is_empty() && !after.starts_with(['\n', '\r']) {
+        index.push('\n');
+    }
     chapter.content.replace_range(marker, &index);
 }
 
@@ -450,6 +462,22 @@ mod tests {
         assert_eq!(
             found("```\ncode\n```\n<!-- adr -->\n"),
             Some("<!-- adr -->\n".into())
+        );
+    }
+
+    #[test]
+    fn text_next_to_the_marker_stays_out_of_the_table() {
+        let mut chapter = Chapter::new(
+            "Decisions",
+            format!("Before.\n{MARKER}\nAfter.\n"),
+            "decisions.md",
+            Vec::new(),
+        );
+        let marker = marker_line(&chapter.content).unwrap();
+        fill(&mut chapter, marker, &[]);
+        assert_eq!(
+            chapter.content,
+            "Before.\n\nNo decisions have been recorded yet.\n\nAfter.\n"
         );
     }
 

@@ -90,17 +90,43 @@ fn examples(chapter: &str) -> String {
 
 #[test]
 fn the_examples_in_the_book_work() {
+    // trycmd can rewrite expected output when this variable says so. Here
+    // it would rewrite the copies and report success.
+    assert!(
+        std::env::var_os("TRYCMD").is_none(),
+        "unset TRYCMD: an example that fails is fixed in the chapter by hand"
+    );
     let adrlog = Path::new(env!("CARGO_BIN_EXE_adrlog"));
     let chapters = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/src");
     let work = tempfile::tempdir().unwrap();
 
+    // A chapter with examples that is not in the list would never be run.
+    for entry in fs::read_dir(&chapters).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let listed = CHAPTERS.iter().any(|(chapter, _)| *chapter == name);
+        if path.extension().is_some_and(|ext| ext == "md") && !listed {
+            let text = fs::read_to_string(&path).unwrap();
+            assert!(
+                !text.contains("```console"),
+                "{name}.md has examples: add it to CHAPTERS in tests/book.rs"
+            );
+        }
+    }
+
     for (chapter, setup) in CHAPTERS {
         let text = fs::read_to_string(chapters.join(format!("{chapter}.md"))).unwrap();
-        assert!(
-            text.contains("```console\n$ adrlog "),
-            "{chapter}.md has no examples to run"
-        );
-        fs::write(work.path().join(format!("{chapter}.md")), examples(&text)).unwrap();
+        let text = examples(&text);
+        // trycmd skips a command it does not know, which would pass.
+        let commands: Vec<&str> = text.lines().filter(|line| line.starts_with("$ ")).collect();
+        assert!(!commands.is_empty(), "{chapter}.md has no examples to run");
+        for command in commands {
+            assert!(
+                command.starts_with("$ adrlog "),
+                "{chapter}.md: only `adrlog` commands can be examples, not `{command}`"
+            );
+        }
+        fs::write(work.path().join(format!("{chapter}.md")), text).unwrap();
 
         // The directory the examples start in.
         let start = work.path().join(format!("{chapter}.in"));
@@ -129,6 +155,8 @@ fn the_examples_in_the_book_work() {
     for (name, value) in environment() {
         cases.env(name, value);
     }
+    // Empty is the same as not set: the examples find their own directory.
+    cases.env("ADR_DIR", "");
     cases.case(work.path().join("*.md"));
     cases.run();
 }

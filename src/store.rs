@@ -518,6 +518,7 @@ impl Store {
     /// The settings of the project: the defaults, changed by what the
     /// config file sets.
     pub fn settings(&self) -> Result<Settings> {
+        self.require_dir()?;
         let path = self.dir.join(CONFIG_FILE);
         if !path.is_file() {
             return Ok(Settings::default());
@@ -530,8 +531,8 @@ impl Store {
     }
 
     /// Changes one setting in the config file, which is created if the
-    /// project has none yet. Only the line of that setting changes, so that
-    /// comments in the file stay.
+    /// project has none yet. Only the line of that setting is replaced, so
+    /// the other lines of the file stay as they are, comments included.
     pub fn set_setting(&self, setting: Setting, value: &str) -> Result<()> {
         self.require_dir()?;
         // Refuses a config file that is not valid as it is.
@@ -545,7 +546,14 @@ impl Store {
         let mut replaced = false;
         for old_line in old.split_inclusive('\n') {
             if !replaced && old_line.starts_with(&prefix) {
-                text.push_str(&line);
+                // Follow the line ending of the line that is replaced.
+                let eol = if old_line.ends_with("\r\n") {
+                    "\r\n"
+                } else {
+                    "\n"
+                };
+                text.push_str(line.trim_end());
+                text.push_str(eol);
                 replaced = true;
             } else {
                 text.push_str(old_line);

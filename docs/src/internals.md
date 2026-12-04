@@ -125,5 +125,5 @@ in `main.rs` lets clap check the definitions for mistakes.
 | Add a front matter field | `FrontMatter` in `adr.rs` to read it, `Draft` in `template.rs` to write it, `Store::check` if it can be wrong, and `page_content` in `book.rs` to show it. |
 | Change the text of a new record | `src/template/record.md`, or `src/template/init.md` for record 1. |
 | Add a check | `Store::check` in `store.rs`, and a case in the test `check_reports_inconsistent_records`. |
-| Add a setting | `Settings` in `store.rs`: the field with its default, a row in `rows`, and the rule for its value in `Store::set_setting`. Add it to the table in [Settings](records.md#settings). |
+| Add a setting | In `store.rs`: a field of `Settings` with its default, a variant of `Setting` with its name, and a case in `Settings::value` and in `Setting::parse`. Add it to the table in [Settings](records.md#settings). |
 | Change the pages in the book | `fill`, `index_table` and `page_content` in `book.rs`. |

@@ -45,13 +45,13 @@ We will use EtherCAT for the motor bus.
 You need a Rust toolchain (1.88 or later) and git.
 
 ```sh
-cargo install --git https://github.com/Eirik2020/adrlog-rs
+cargo install adrlog
 ```
 
-Or, from a checkout of this repository:
+To install the latest state of the repository instead of the latest release:
 
 ```sh
-cargo install --path .
+cargo install --git https://github.com/Eirik2020/adrlog-rs
 ```
 
 This installs one binary, `adrlog`. It reads the owner of a new record from
@@ -79,6 +79,8 @@ superseded and moved to `docs/adr/superseded`.
 - **Owner and decider.** Every record names its owner, who is the person
   running the session, and its decider, who is the owner or `Agent` when an
   AI agent made the decision (`adrlog new --agent`).
+- **A skill for agents.** `adrlog skill` prints instructions that teach an
+  AI agent to write records the way this tool expects.
 - **Tags from a shared list.** `adrlog tag list` shows the tags and
   `adrlog tag new` adds one. A record can only use tags from that list.
 - **Links.** `adrlog link 12 Amends 10 "Amended by"` records a named relation
@@ -153,7 +155,7 @@ line:
 |---|---|
 | [`src/adr.rs`](src/adr.rs) | The file format: parsing and editing a record |
 | [`src/template.rs`](src/template.rs) | The text of a new record; the bodies are the Markdown files in [`src/template/`](src/template/) |
-| [`src/store.rs`](src/store.rs) | The ADR directory: creating, superseding, linking, tags, checks |
+| [`src/store.rs`](src/store.rs) | The ADR directory: creating, superseding, linking, tags, settings, checks |
 | [`src/generate.rs`](src/generate.rs) | The table of contents and the graph |
 | [`src/book.rs`](src/book.rs) | The mdBook preprocessor |
 

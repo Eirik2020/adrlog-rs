@@ -95,6 +95,10 @@ decider: Agent
 So every record has a person who answers for it, and the records show which
 decisions an agent made.
 
+An agent has to know when to pass `--agent`, and how a record is written.
+`adrlog skill` prints those instructions as a skill that the agent can
+load. See [`adrlog skill`](commands.md#adrlog-skill).
+
 ## File names
 
 The file name of a record is its id in four digits and its title in

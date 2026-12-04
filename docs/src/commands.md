@@ -17,13 +17,15 @@ Every command also explains itself: run `adrlog help`, or
 | [`adrlog check`](#adrlog-check) | Reports records that are invalid or inconsistent. |
 | [`adrlog generate`](#adrlog-generate) | Prints a table of contents or a graph. |
 | [`adrlog completions`](#adrlog-completions) | Prints a script that makes a shell complete `adrlog` commands. |
+| [`adrlog skill`](#adrlog-skill) | Prints instructions for an AI agent on how to write records. |
 | [`adrlog man`](#adrlog-man) | Writes the manual pages of `adrlog`. |
 | [`adrlog mdbook`](#adrlog-mdbook) | Adds the records to an mdBook. |
 
 ## Options for every command
 
-`--dir <DIR>` names the ADR directory. Without it, `adrlog` uses the environment
-variable `ADR_DIR`, and without that it finds the directory itself: see
+`--dir <DIR>` names the ADR directory. It can be given before or after the
+command. Without it, `adrlog` uses the environment variable `ADR_DIR`, and
+without that it finds the directory itself: see
 [The ADR directory](records.md#the-adr-directory).
 
 ## adrlog init
@@ -183,8 +185,48 @@ or `elvish`. See
 [Complete commands with Tab](getting-started.md#complete-commands-with-tab)
 for how to load the script.
 
-The script completes commands, options and fixed values, such as the
-statuses. It does not complete record ids or tags.
+The script completes commands and options. In bash, zsh and fish it also
+completes the fixed values of an option, such as the statuses after
+`--status`. It does not complete record ids or tags.
+
+## adrlog skill
+
+```text
+adrlog skill
+```
+
+Prints a skill: a Markdown file that tells an AI agent how to write records
+with `adrlog`. It covers when to supersede and when to link, the tag
+workflow, when to pass `--agent`, what belongs in each section, and what to
+check afterwards.
+
+To give the skill to [Claude Code](https://claude.com/claude-code) in your
+project, save it where Claude Code looks for skills:
+
+```sh
+mkdir -p .claude/skills/adrlog-record-writing
+adrlog skill > .claude/skills/adrlog-record-writing/SKILL.md
+```
+
+The skill belongs to the version of `adrlog` that prints it. Save it again
+after you upgrade.
+
+Put your own preferences in a file named `conventions.md` in the ADR
+directory, not in the skill. The skill tells the agent to read that file
+first and to follow it where the two differ, and saving the skill again
+does not touch it. For example:
+
+```markdown
+# Conventions for our records
+
+- Write records in Norwegian.
+- Keep a record under 300 words.
+- Add a section "Alternatives" after "Decision".
+```
+
+`adrlog` itself does not read `conventions.md`, and does not treat it as a
+record. It cannot change what `adrlog check` enforces: for the length
+limit, use [`adrlog config`](#adrlog-config).
 
 ## adrlog man
 
@@ -214,6 +256,8 @@ is enabled in `book.toml`: see
 |---|---|
 | `ADR_DIR` | The ADR directory, as with `--dir`. |
 | `ADR_DATE` | The date for new records, as with `--date`. adr-tools reads the same variable. |
+
+A variable that is set but empty counts as not set.
 | `VISUAL`, `EDITOR` | The editor that `adrlog new` opens a record in. `VISUAL` comes first. It may include options, as in `code --wait`. |
 
 ## Exit status

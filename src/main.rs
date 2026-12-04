@@ -24,6 +24,7 @@ mod store;
 mod template;
 
 use std::env;
+use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::{self, IsTerminal, Write as _};
@@ -31,7 +32,8 @@ use std::path::{Path, PathBuf};
 use std::process::{self, ExitCode};
 
 use anyhow::{Context, Result, bail};
-use clap::builder::{PossibleValuesParser, TypedValueParser};
+use clap::builder::{OsStringValueParser, PossibleValue, PossibleValuesParser, TypedValueParser};
+use clap::error::ErrorKind;
 use clap::{CommandFactory, Parser, Subcommand, ValueEnum, ValueHint};
 use jiff::civil::Date;
 use mdbook_preprocessor::Preprocessor;
@@ -39,12 +41,26 @@ use mdbook_preprocessor::Preprocessor;
 use adr::Status;
 use store::{NewAdr, NewLink, Setting, Store};
 
+/// The skill that `adrlog skill` prints: instructions for an AI agent on
+/// how to write records with this version of `adrlog`. It is the skill that
+/// this repository uses itself, so the two cannot differ.
+const SKILL: &str = include_str!("../.claude/skills/adrlog-record-writing/SKILL.md");
+
 /// Create and maintain architecture decision records.
 #[derive(Parser)]
 #[command(name = "adrlog", version)]
 struct Cli {
     /// ADR directory [default: named by .adr-dir, or docs/adr, at or above the current directory]
-    #[arg(long, global = true, env = "ADR_DIR", value_name = "DIR", value_hint = ValueHint::DirPath)]
+    // Parsed as any text, so that an empty $ADR_DIR is not an error: `run`
+    // takes it as none.
+    #[arg(
+        long,
+        global = true,
+        env = "ADR_DIR",
+        value_name = "DIR",
+        value_hint = ValueHint::DirPath,
+        value_parser = OsStringValueParser::new().map(PathBuf::from)
+    )]
     dir: Option<PathBuf>,
 
     /// The command to run
@@ -58,10 +74,10 @@ enum Command {
     /// Create the ADR directory and the first record
     Init {
         /// Directory for the records, remembered in a .adr-dir file [default: the one .adr-dir names, or docs/adr]
-        #[arg(value_hint = ValueHint::DirPath)]
-        dir: Option<PathBuf>,
+        #[arg(value_name = "DIR", value_hint = ValueHint::DirPath)]
+        directory: Option<PathBuf>,
         /// Date of the record [default: today]
-        #[arg(long, env = "ADR_DATE", value_name = "YYYY-MM-DD")]
+        #[arg(long, env = "ADR_DATE", value_name = "YYYY-MM-DD", value_parser = parse_date)]
         date: Option<Date>,
     },
     /// Create a new record
@@ -76,10 +92,10 @@ enum Command {
         #[arg(short, long = "link", value_name = "TARGET:LINK:REVERSE-LINK", value_parser = parse_new_link)]
         links: Vec<NewLink>,
         /// Status of the new record
-        #[arg(long, default_value_t = Status::Accepted, value_parser = settable_status())]
+        #[arg(long, default_value_t = Status::Accepted, value_parser = SettableStatus)]
         status: Status,
         /// Date of the record [default: today]
-        #[arg(long, env = "ADR_DATE", value_name = "YYYY-MM-DD")]
+        #[arg(long, env = "ADR_DATE", value_name = "YYYY-MM-DD", value_parser = parse_date)]
         date: Option<Date>,
         /// The decision was made by an agent, not by the owner of the session
         #[arg(long)]
@@ -110,7 +126,7 @@ enum Command {
         /// Id of the record
         id: u32,
         /// The new status; to mark a record as superseded, use `adrlog supersede`
-        #[arg(value_parser = settable_status())]
+        #[arg(value_parser = SettableStatus)]
         status: Status,
     },
     /// Mark a record as superseded by another existing record
@@ -158,11 +174,13 @@ enum Command {
         #[arg(value_enum)]
         shell: clap_complete::Shell,
     },
+    /// Print the skill that teaches an AI agent to write records with `adrlog`
+    Skill,
     /// Write the manual pages of `adrlog` to a directory
     Man {
         /// Directory for the pages; it is created if it does not exist
-        #[arg(value_hint = ValueHint::DirPath)]
-        dir: PathBuf,
+        #[arg(value_name = "DIR", value_hint = ValueHint::DirPath)]
+        out: PathBuf,
     },
     /// Run as an mdBook preprocessor
     Mdbook {
@@ -253,16 +271,18 @@ fn main() -> ExitCode {
 /// problems or mdBook asks about a renderer that is not supported. Everything
 /// else that goes wrong is an error.
 fn run(cli: Cli) -> Result<ExitCode> {
-    let store = || match &cli.dir {
+    // An empty `--dir` or $ADR_DIR is the same as none.
+    let dir = cli.dir.filter(|dir| !dir.as_os_str().is_empty());
+    let store = || match &dir {
         Some(dir) => Ok(Store::open(dir)),
         None => Store::discover(),
     };
 
     match cli.command {
-        Command::Init { dir, date } => {
+        Command::Init { directory, date } => {
             let owner = session_owner()?;
             let date = date.unwrap_or_else(today);
-            let (store, dir) = Store::init(dir.or(cli.dir).as_deref())?;
+            let (store, dir) = Store::init(directory.or(dir.clone()).as_deref())?;
             let path = store.create(NewAdr {
                 title: "Record architecture decisions",
                 status: Status::Accepted,
@@ -445,13 +465,14 @@ fn run(cli: Cli) -> Result<ExitCode> {
             clap_complete::generate(shell, &mut Cli::command(), "adrlog", &mut script);
             print(&String::from_utf8_lossy(&script))?;
         }
-        Command::Man { dir } => {
-            fs::create_dir_all(&dir)
-                .and_then(|()| clap_mangen::generate_to(Cli::command(), &dir))
-                .with_context(|| format!("cannot write the manual pages to {}", dir.display()))?;
+        Command::Skill => print(SKILL)?,
+        Command::Man { out } => {
+            fs::create_dir_all(&out)
+                .and_then(|()| clap_mangen::generate_to(Cli::command(), &out))
+                .with_context(|| format!("cannot write the manual pages to {}", out.display()))?;
         }
         Command::Mdbook { command } => {
-            let preprocessor = book::AdrPreprocessor { dir: cli.dir };
+            let preprocessor = book::AdrPreprocessor { dir };
             match command {
                 Some(MdbookCommand::Supports { renderer }) => {
                     if !preprocessor.supports_renderer(&renderer)? {
@@ -509,21 +530,56 @@ fn today() -> Date {
 }
 
 /// Accepts the statuses that a command can set. `superseded` is not one of
-/// them, because a record gets it through superseding. It is a hidden value:
-/// the help text and the shell completions leave it out, and giving it
-/// anyway is answered with what to do instead.
-fn settable_status() -> impl TypedValueParser<Value = Status> {
-    let statuses = Status::value_variants().iter().filter_map(|status| {
-        let value = status.to_possible_value()?;
-        Some(value.hide(*status == Status::Superseded))
-    });
-    PossibleValuesParser::new(statuses).try_map(|name| match Status::from_str(&name, false)? {
-        Status::Superseded => Err(
-            "a record becomes superseded through `adrlog supersede` or `adrlog new --supersedes`"
-                .to_string(),
-        ),
-        status => Ok(status),
-    })
+/// them, because a record gets it through superseding: the help text and
+/// the shell completions leave it out, and giving it anyway is answered with
+/// what to do instead.
+#[derive(Clone)]
+struct SettableStatus;
+
+impl TypedValueParser for SettableStatus {
+    type Value = Status;
+
+    fn parse_ref(
+        &self,
+        cmd: &clap::Command,
+        arg: Option<&clap::Arg>,
+        value: &OsStr,
+    ) -> Result<Status, clap::Error> {
+        if value == Status::Superseded.as_str() {
+            let hint = "a record becomes superseded through `adrlog supersede` or `adrlog new --supersedes`\n";
+            return Err(clap::Error::raw(ErrorKind::InvalidValue, hint).with_cmd(cmd));
+        }
+        let statuses = self.possible_values().into_iter().flatten();
+        let name = PossibleValuesParser::new(statuses).parse_ref(cmd, arg, value)?;
+        Ok(Status::from_str(&name, false).expect("clap accepted the name"))
+    }
+
+    fn possible_values(&self) -> Option<Box<dyn Iterator<Item = PossibleValue> + '_>> {
+        let statuses = Status::value_variants()
+            .iter()
+            .filter(|status| **status != Status::Superseded)
+            .filter_map(Status::to_possible_value);
+        Some(Box::new(statuses))
+    }
+}
+
+/// Parses the `--date` option: a date written as `2026-12-04`. An empty
+/// value means today, so that an empty $ADR_DATE is the same as none.
+fn parse_date(text: &str) -> Result<Date, String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(today());
+    }
+    // The date parser itself accepts more, such as `20261204`.
+    let shaped = text.len() == 10
+        && text.bytes().enumerate().all(|(at, byte)| match at {
+            4 | 7 => byte == b'-',
+            _ => byte.is_ascii_digit(),
+        });
+    if !shaped {
+        return Err("expected a date like 2026-12-04".to_string());
+    }
+    text.parse().map_err(|err: jiff::Error| err.to_string())
 }
 
 /// Prints to stdout. A reader that stops early, as `head` does, is not an

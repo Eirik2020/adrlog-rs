@@ -10,6 +10,8 @@ documentation = "https://eirik2020.github.io/adrlog-rs/"
 readme = "README.md"
 keywords = ["adr", "architecture", "documentation", "mdbook"]
 categories = ["command-line-utilities", "development-tools"]
+# What is only of use in the repository stays out of the published crate.
+exclude = ["/.github/"]
 
 [dependencies]
 anyhow = "1.0.105"
@@ -26,7 +28,3 @@ serde_yaml_ng = "0.10.0"
 [dev-dependencies]
 tempfile = "3.27.0"
 trycmd = "1.2.1"
-
-[[bin]]
-name = "adrlog"
-path = "src/main.rs"
