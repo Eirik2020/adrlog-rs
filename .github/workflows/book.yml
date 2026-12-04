@@ -1,6 +1,8 @@
 # Builds the book in docs/ and publishes it with GitHub Pages, together with
 # the rustdoc pages of the source, which go below `rustdoc/` in the book.
 #
+# A pull request gets the build and its checks, and publishes nothing.
+#
 # The book runs the `adrlog` preprocessor from source (see docs/book.toml),
 # so the job builds `adrlog` before it builds the book.
 name: Book
@@ -8,6 +10,7 @@ name: Book
 on:
   push:
     branches: [main]
+  pull_request:
   # Allows a run from the Actions tab.
   workflow_dispatch:
 
@@ -15,9 +18,10 @@ on:
 permissions:
   contents: read
 
-# One deployment at a time. A newer one waits for the one in progress.
+# One deployment at a time. A newer one waits for the one in progress. The
+# runs of a pull request publish nothing, so they only wait for each other.
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && format('book-{0}', github.ref) || 'pages' }}
   cancel-in-progress: false
 
 env:
@@ -44,6 +48,17 @@ jobs:
         run: cargo build --locked
       - name: Build the book
         run: mdbook build docs
+      - name: Check the links
+        # Before the rustdoc pages are added: rustdoc checks its own links.
+        # Only the pages of the book are read, not the files of its theme.
+        # The "page not found" page is left out, because its links only work
+        # where the book is served.
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --no-progress --include-fragments
+            --exclude-path docs/book/404.html
+            README.md CHANGELOG.md 'docs/book/**/*.html'
       - name: Build the rustdoc pages
         env:
           # A broken link between doc comments fails the build.
@@ -54,10 +69,12 @@ jobs:
           # rustdoc makes no page for the top folder: send visitors on.
           echo '<meta http-equiv="refresh" content="0; url=adrlog/index.html">' > docs/book/rustdoc/index.html
       - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
         with:
           path: docs/book
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions:

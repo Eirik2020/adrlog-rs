@@ -139,8 +139,9 @@ starting from the [introduction](docs/src/index.md):
   [how to work on it](docs/src/contributing.md). The doc comments of the
   source are published as
   [rustdoc pages](https://eirik2020.github.io/adrlog-rs/rustdoc/adrlog/).
-- The last chapter holds the decisions made in the development of `adrlog`
-  itself, which are the records in [`docs/adr`](docs/adr).
+- The **Decisions** chapter holds the decisions made in the development of
+  `adrlog` itself, which are the records in [`docs/adr`](docs/adr).
+- The [changelog](CHANGELOG.md) lists what changed in each release.
 
 ## Development
 

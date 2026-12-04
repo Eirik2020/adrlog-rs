@@ -88,6 +88,7 @@ directory.
   ends with a [Command reference](commands.md).
 - The **developer guide** explains [how the code is organised](internals.md)
   and [how to work on it](contributing.md).
-- The last chapter holds the
+- The **Decisions** chapter holds the
   [decisions made in the development of `adrlog` itself](adr.md), kept with the
   tool.
+- The [Changelog](changelog.md) lists what changed in each release.

@@ -19,3 +19,7 @@
 # Decisions
 
 - [Architecture Decision Records](adr.md)
+
+-----
+
+[Changelog](changelog.md)
