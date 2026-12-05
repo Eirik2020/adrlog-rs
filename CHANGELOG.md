@@ -7,6 +7,14 @@ the version numbers follow
 
 ## [Unreleased]
 
+### Added
+
+- `adrlog check` reports each reference below `src/` and `docs/` that names
+  a superseded record or one that does not exist, such as
+  `// See ADR-0002.`, with its file and line and the records that replaced
+  it. `ADR 2`, `ADR-2` and `ADR-0002` are all references. In `.rs` files
+  only comments are read, and records in `superseded/` are not read.
+
 ## [0.1.0] - 2026-12-04
 
 The first release.

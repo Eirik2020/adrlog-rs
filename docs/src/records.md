@@ -183,7 +183,10 @@ things:
 - a record that supersedes or links to a record that does not exist,
 - a tag that is not in the list of tags,
 - a decider that is neither the owner nor `Agent`,
-- a record that is longer than the [limit](#length).
+- a record that is longer than the [limit](#length),
+- a reference in the code or the documentation to a superseded record or
+  one that does not exist: see
+  [References in the code](relations.md#references-in-the-code).
 
 While a record is invalid, the other commands refuse to run and name the file
 that has to be fixed.

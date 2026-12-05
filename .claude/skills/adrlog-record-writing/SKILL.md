@@ -140,13 +140,18 @@ Style, as used in adrlog-rs's own records:
    front matter, duplicate ids, file names that do not match the id,
    superseded records in the wrong place, references to missing records,
    unknown tags, a decider that is neither the owner nor `Agent`, and
-   records over the word limit.
-2. Never rewrite an existing record to change its decision. Fixing a typo
+   records over the word limit. It also reports each comment or page below
+   `src/` and `docs/` that names a superseded or missing record (as
+   `ADR 2`, `ADR-2` or `ADR-0002`).
+2. After superseding a record, update the references that `adrlog check`
+   reports to name the record that replaced it. A record may keep naming the
+   records it supersedes.
+3. Never rewrite an existing record to change its decision. Fixing a typo
    is fine; a changed decision is a new record that supersedes or amends.
-3. Commit the new record together with every file the command touched: the
+4. Commit the new record together with every file the command touched: the
    moved superseded record, the record on the other end of a link, and
    `tags.yaml` if a tag was added.
-4. Tell the user the id, title, status, and whether the decider was
+5. Tell the user the id, title, status, and whether the decider was
    recorded as `Agent`.
 
 ## Example

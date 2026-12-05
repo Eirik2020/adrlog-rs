@@ -163,6 +163,10 @@ It also reports a record that is longer than the project allows. The limit
 is 1000 words unless the [settings](records.md#settings) of the project say
 otherwise.
 
+And it reports each comment or page below `src/` and `docs/` that names a
+superseded record or one that does not exist, with its file and line. See
+[References in the code](relations.md#references-in-the-code).
+
 ## adrlog generate
 
 ```text

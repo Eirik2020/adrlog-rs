@@ -6,6 +6,8 @@
 //! - [`adr`]: the format of a record file, and how to read and change one.
 //! - [`template`]: the text that a new record starts with.
 //! - [`store`]: the ADR directory and every operation that changes it.
+//! - [`references`]: references to records in the code and the
+//!   documentation, for `adrlog check`.
 //! - [`generate`]: the reports of `adrlog generate`.
 //! - [`book`]: the mdBook preprocessor behind `adrlog mdbook`.
 //!
@@ -20,6 +22,7 @@
 mod adr;
 mod book;
 mod generate;
+mod references;
 mod store;
 mod template;
 

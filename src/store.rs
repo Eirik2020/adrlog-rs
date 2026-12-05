@@ -17,8 +17,9 @@
 //! changes behind the commands: [`Store::init`], [`Store::create`],
 //! [`Store::set_status`], [`Store::supersede`], [`Store::link`] and
 //! [`Store::new_tag`] and [`Store::set_setting`]. [`Store::check`] reports
-//! what is inconsistent, and what is longer than the [`Settings`] of the
-//! project allow.
+//! what is inconsistent, what is longer than the [`Settings`] of the
+//! project allow, and references in the code to records that were
+//! superseded.
 //!
 //! Rules this module keeps:
 //!
@@ -50,6 +51,7 @@ use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::adr::{self, Adr, Status};
+use crate::references;
 use crate::template::Draft;
 
 /// Where `adrlog init` creates the directory and where `adrlog` looks for it.
@@ -578,8 +580,10 @@ impl Store {
         fs::write(&path, text).with_context(|| format!("cannot write {}", path.display()))
     }
 
-    /// Lists everything that is inconsistent in the directory, and every
-    /// record that is longer than the settings allow.
+    /// Lists everything that is inconsistent in the directory, every record
+    /// that is longer than the settings allow, and every reference in the
+    /// code and the documentation to a superseded record or one that does
+    /// not exist (see [`crate::references`]).
     pub fn check(&self) -> Result<Vec<String>> {
         let (adrs, mut problems) = self.scan()?;
         let tags = self.tags()?;
@@ -659,6 +663,7 @@ impl Store {
                 }
             }
         }
+        problems.extend(references::check(&self.dir, &adrs)?);
         Ok(problems)
     }
 }

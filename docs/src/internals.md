@@ -15,6 +15,7 @@ which is built from the `main` branch, or build them from your checkout with
 | `src/adr.rs` | The format of one record file: reading it, and changing one key of its front matter. |
 | `src/template.rs` | The text a new record starts with. The bodies are the Markdown files in `src/template/`. |
 | `src/store.rs` | The ADR directory: finding it, reading all records, and every operation that changes files. |
+| `src/references.rs` | References to records in the files of the repository, for `adrlog check`. |
 | `src/generate.rs` | The reports of `adrlog generate`. |
 | `src/book.rs` | The mdBook preprocessor. |
 
@@ -23,7 +24,10 @@ The modules build on each other in one direction:
 - `adr.rs` uses none of the others. It knows about one file, not about
   directories.
 - `template.rs` uses `adr.rs`.
-- `store.rs` uses both. It knows nothing about the command line.
+- `references.rs` uses `adr.rs`. It asks git which files the repository
+  has, and reads them; it changes no files.
+- `store.rs` uses `adr.rs`, `template.rs` and `references.rs`. It knows
+  nothing about the command line.
 - `generate.rs` and `book.rs` use `store.rs` and `adr.rs` to read the
   records. They change no files.
 - `main.rs` uses all of them. Only `main.rs` reads who the user is, what day
@@ -127,6 +131,6 @@ in `main.rs` lets clap check the definitions for mistakes.
 | Add a command or an option | The `Command` type in `main.rs` and the `match` in `run`. The doc comments there are the help texts. Put the work in `store.rs` and add a test to `tests/cli.rs`. |
 | Add a front matter field | `FrontMatter` in `adr.rs` to read it, `Draft` in `template.rs` to write it, `Store::check` if it can be wrong, and `page_content` in `book.rs` to show it. |
 | Change the text of a new record | `src/template/record.md`, or `src/template/init.md` for record 1. |
-| Add a check | `Store::check` in `store.rs`, and a case in the test `check_reports_inconsistent_records`. |
+| Add a check | `Store::check` in `store.rs`, and a case in the test `check_reports_inconsistent_records`. A check of the files outside the ADR directory goes in `references.rs`, with a case in `check_reports_references_to_superseded_records`. |
 | Add a setting | In `store.rs`: a field of `Settings` with its default, a variant of `Setting` with its name, and a case in `Settings::value` and in `Setting::parse`. Add it to the table in [Settings](records.md#settings). |
 | Change the pages in the book | `fill`, `index_table` and `page_content` in `book.rs`. |

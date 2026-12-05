@@ -499,6 +499,54 @@ fn check_limits_the_length_of_a_record() {
 }
 
 #[test]
+fn check_reports_references_to_superseded_records() {
+    let project = project();
+    let root = project.path();
+    ok(root, &["new", "--no-edit", "Use CAN"]);
+    ok(
+        root,
+        &["new", "--no-edit", "--supersedes", "2", "Use EtherCAT"],
+    );
+    // The new record names the record it replaces, as records do.
+    let record = root.join("docs/adr/0003-use-ethercat.md");
+    let text = fs::read_to_string(&record).unwrap() + "\nThis replaces ADR 2.\n";
+    fs::write(&record, text).unwrap();
+
+    let write = |file: &str, text: &str| {
+        let path = root.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    // In Rust, only comments count: strings are often test data.
+    write(
+        "src/bus.rs",
+        "// The bus follows ADR-0002.\nconst NOTE: &str = \"ADR 2\";\n/// See ADR 3.\n",
+    );
+    write("docs/guide.md", "Read ADR 2 and ADR-9.\n");
+    // Not read: superseded records, ignored files, and other directories.
+    write("docs/adr/superseded/notes.md", "ADR 2\n");
+    write("docs/.gitignore", "book\n");
+    write("docs/book/index.html", "ADR 2\n");
+    write("tools/notes.md", "ADR 2\n");
+
+    // Outside a git repository, the code is not read.
+    assert_eq!(ok(root, &["check"]), "");
+
+    let git = Command::new("git")
+        .args(["init", "--quiet"])
+        .current_dir(root)
+        .status()
+        .unwrap();
+    assert!(git.success());
+    assert_eq!(
+        fails(root, &["check"]),
+        "docs/guide.md:1: names ADR 2, which is superseded by ADR 3\n\
+         docs/guide.md:1: names ADR-9, which does not exist\n\
+         src/bus.rs:1: names ADR-0002, which is superseded by ADR 3\n"
+    );
+}
+
+#[test]
 fn config_shows_and_changes_the_settings() {
     let project = project();
     assert_eq!(

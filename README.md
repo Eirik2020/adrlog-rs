@@ -87,6 +87,9 @@ superseded and moved to `docs/adr/superseded`.
   in both records.
 - **Checks.** `adrlog check` finds broken front matter, reused ids, links to
   records that do not exist, and more. It is meant for CI.
+- **References in the code.** `adrlog check` also reports a comment or a
+  page below `src/` or `docs/` that names a superseded record, such as
+  `// See ADR-0002.`, together with the records that replaced it.
 - **A length limit.** `adrlog check` also reports a record of more than 1000
   words, about two pages. A project sets its own limit with
   `adrlog config set max_words <N>`.
@@ -159,6 +162,7 @@ line:
 | [`src/adr.rs`](src/adr.rs) | The file format: parsing and editing a record |
 | [`src/template.rs`](src/template.rs) | The text of a new record; the bodies are the Markdown files in [`src/template/`](src/template/) |
 | [`src/store.rs`](src/store.rs) | The ADR directory: creating, superseding, linking, tags, settings, checks |
+| [`src/references.rs`](src/references.rs) | References to records in the code and the documentation |
 | [`src/generate.rs`](src/generate.rs) | The table of contents and the graph |
 | [`src/book.rs`](src/book.rs) | The mdBook preprocessor |
 

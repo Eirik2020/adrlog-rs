@@ -80,7 +80,8 @@ directory.
   When `adrlog` changes a record, it changes only the front matter lines it has
   to and leaves the rest as you wrote it.
 - **Mistakes are found.** `adrlog check` reports records that are invalid or
-  that contradict each other. It is meant to run in CI.
+  that contradict each other, and comments in the code that still name a
+  superseded record. It is meant to run in CI.
 
 ## In this book
 
