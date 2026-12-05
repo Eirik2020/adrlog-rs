@@ -1,5 +1,5 @@
-# Checks every push and pull request: formatting, lints, tests, and the
-# project's own decision records.
+# Checks every push and pull request: formatting, lints, tests, the
+# project's own decision records, and the READMEs of its modules.
 name: CI
 
 on:
@@ -23,3 +23,7 @@ jobs:
         run: cargo test --locked
       - name: Decision records
         run: cargo run --locked --quiet -- check
+      - name: Install archbook
+        run: cargo install archbook --locked
+      - name: Module READMEs and their chapters
+        run: archbook check

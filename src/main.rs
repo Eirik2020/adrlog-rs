@@ -46,7 +46,8 @@ use store::{NewAdr, NewLink, Setting, Store};
 
 /// The skill that `adrlog skill` prints: instructions for an AI agent on
 /// how to write records with this version of `adrlog`. It is the skill that
-/// this repository uses itself, so the two cannot differ.
+/// this repository uses itself, so the two cannot differ
+/// ([ADR 15](https://eirik2020.github.io/adrlog-rs/adr/0015-print-the-skill-that-the-repository-itself-uses.html)).
 const SKILL: &str = include_str!("../.claude/skills/adrlog-record-writing/SKILL.md");
 
 /// Create and maintain architecture decision records.
@@ -331,6 +332,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 open_in_editor(&editor, &path)?;
             }
             // Printed after editing, as adr-tools does, so that scripts can use it.
+            // See ADR 5.
             print(&format!("{}\n", shown(&path)))?;
         }
         Command::List { status, tag } => {
@@ -606,7 +608,8 @@ fn shown(path: &Path) -> String {
 
 /// The editor for a new record, as in adr-tools: $VISUAL, then $EDITOR.
 /// Only when the command reads from a terminal, so that a CI job or a script
-/// that runs without one does not wait for an editor.
+/// that runs without one does not wait for an editor
+/// ([ADR 5](https://eirik2020.github.io/adrlog-rs/adr/0005-follow-the-conventions-of-adr-tools.html)).
 fn editor() -> Option<String> {
     if !io::stdin().is_terminal() {
         return None;

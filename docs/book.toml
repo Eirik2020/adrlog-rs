@@ -9,7 +9,11 @@ git-repository-url = "https://github.com/Eirik2020/adrlog-rs"
 site-url = "/adrlog-rs/"
 
 [build]
-extra-watch-dirs = ["adr"]
+# The chapters of the module READMEs include files from src/.
+extra-watch-dirs = ["adr", "../src"]
+# archbook makes the chapters of the module READMEs. Without this,
+# `mdbook serve` would make an empty one in place of any that is missing.
+create-missing = false
 
 # Inside this repository the preprocessor runs from source. Other projects
 # install the `adrlog` binary and use `command = "adrlog mdbook"`.

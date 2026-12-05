@@ -1,28 +1,4 @@
-//! References to records in the code and the documentation of the project,
-//! such as `// See ADR <id>.`, and the ones that point to a record that was
-//! superseded or that does not exist.
-//!
-//! A reference is `ADR`, a space or a dash, and an id, which may have
-//! leading zeros: `ADR 1`, `ADR-1` and `ADR-0001` all name record 1. `ADR`
-//! must not be the end of a longer word, and the id must not run on into a
-//! letter or a digit. (The examples here name record 1 because `adrlog check`
-//! reads these comments too, and record 1 of `adrlog` is not superseded.)
-//!
-//! What is read:
-//!
-//! - The files below `src/` and `docs/` at the top of the git repository
-//!   that holds the ADR directory, as `git ls-files` lists them: the files
-//!   git tracks, and new files that it does not ignore. So a built book in
-//!   an ignored directory is left out. Outside a git repository, nothing is
-//!   read.
-//! - Not the records in `superseded/`. They are history, and name the
-//!   records of their time.
-//! - In a `.rs` file, only the comments, doc comments included. Strings in
-//!   code, such as the test data of `adrlog` itself, name the records of
-//!   made-up projects.
-//!
-//! A record may name the records it supersedes: that is how it says what it
-//! replaces, as in `This replaces ADR <id>.`
+#![doc = include_str!("references/README.md")]
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -49,7 +25,8 @@ struct Reference {
 
 /// Lists every reference in the code and the documentation that names a
 /// superseded record or one that does not exist, one line each. `adrs` are
-/// the records of the ADR directory `dir`, superseded ones included.
+/// the records of the ADR directory `dir`, superseded ones included. See
+/// [ADR 10](https://eirik2020.github.io/adrlog-rs/adr/0010-report-references-in-the-code-to-superseded-records.html).
 pub fn check(dir: &Path, adrs: &[Adr]) -> Result<Vec<String>> {
     let Some((root, files)) = repository_files(dir)? else {
         return Ok(Vec::new());

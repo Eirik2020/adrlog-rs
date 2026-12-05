@@ -1,0 +1,18 @@
+# Written by `archbook review`: the code each module's README was last
+# reviewed against. A README whose code no longer matches is flagged until it
+# has been reviewed again.
+
+[adr]
+"adr.rs" = "8e85d99bae25c0b252295cd93f71d4e6d7ffa2a15504e3cb18f3a0923a3ddaf4"
+
+[book]
+"book.rs" = "e59ee95ab367415011b8a5f67b02977f2c534f2cc7b0017d0d0e4052936c01a2"
+
+[references]
+"references.rs" = "5bd76f611fda4b02a98eaead39bb580036c5308dc663654d97c9f8f53344b3a4"
+
+[store]
+"store.rs" = "e628a9ce6648e946a566ecd7983e37db16b1e11350f201690f03c6f76bc5cd21"
+
+[template]
+"template.rs" = "bf02a31a862f671476388d12475cc5a9f11020710d6ec93359c84b5791835728"

@@ -1,43 +1,4 @@
-//! The ADR directory and every operation that changes it.
-//!
-//! The directory is `docs/adr` unless the project names another one:
-//!
-//! ```text
-//! docs/adr/
-//! ├── 0001-record-architecture-decisions.md    records that stand
-//! ├── 0003-use-ethercat.md
-//! ├── tags.yaml                                the tags records can use
-//! ├── config.yaml                              settings, if any are changed
-//! └── superseded/
-//!     └── 0002-use-can.md                      records that were replaced
-//! ```
-//!
-//! [`Store`] is the entry point. It finds the directory
-//! ([`Store::discover`]), reads the records ([`Store::load`]) and makes the
-//! changes behind the commands: [`Store::init`], [`Store::create`],
-//! [`Store::set_status`], [`Store::supersede`], [`Store::link`] and
-//! [`Store::new_tag`] and [`Store::set_setting`]. [`Store::check`] reports
-//! what is inconsistent, what is longer than the [`Settings`] of the
-//! project allow, and references in the code to records that were
-//! superseded.
-//!
-//! Rules this module keeps:
-//!
-//! - An id is never reused. A new record gets the highest id in the
-//!   directory plus one, and superseded records count.
-//! - A superseded record is history. It moves to `superseded/`, and no
-//!   command changes its status again.
-//! - Only `adrlog init` creates the directory. Every other command fails when
-//!   it is not there, so a mistyped path does not start a second set of
-//!   records.
-//! - A command works out every file it is going to change before it writes
-//!   the first one ([`Changes`]), and refuses a result that no longer parses.
-//!   So a record that cannot be changed stops the command while the
-//!   directory is still as it was.
-//! - Writing several files is still not atomic. If the disk fails halfway,
-//!   run the command again: `adrlog supersede` and `adrlog link` finish what is
-//!   missing. `adrlog check` reports a half-done superseding, but it cannot see
-//!   a link that is missing its link back.
+#![doc = include_str!("store/README.md")]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -264,7 +225,8 @@ impl Store {
         self.dir.join(TAGS_FILE)
     }
 
-    /// Fails if the directory is not there. Only `adrlog init` creates it.
+    /// Fails if the directory is not there. Only `adrlog init` creates it
+    /// ([ADR 12](https://eirik2020.github.io/adrlog-rs/adr/0012-create-the-adr-directory-only-with-adrlog-init.html)).
     fn require_dir(&self) -> Result<()> {
         if !self.dir.is_dir() {
             bail!(
@@ -353,6 +315,7 @@ impl Store {
 
         let draft = Draft {
             // Ids are never reused, so count from the highest one ever given.
+            // See ADR 11.
             id: adrs
                 .iter()
                 .map(|adr| adr.meta.id)
@@ -481,7 +444,8 @@ impl Store {
     }
 
     /// Adds a tag to the tags file. A tag that already exists is an error,
-    /// also when only the case differs, so that one topic keeps one tag.
+    /// also when only the case differs, so that one topic keeps one tag
+    /// ([ADR 8](https://eirik2020.github.io/adrlog-rs/adr/0008-tag-records-from-a-shared-list-of-tags.html)).
     pub fn new_tag(&self, name: &str, description: &str) -> Result<()> {
         let name = adr::parse_tag(name).map_err(anyhow::Error::msg)?;
         let lower = name.to_lowercase();
@@ -608,6 +572,7 @@ impl Store {
                 _ => {}
             }
             // A superseded record is history, so the limit does not apply.
+            // See ADR 9.
             let words = adr.body.split_whitespace().count();
             if !superseded && settings.max_words > 0 && words > settings.max_words {
                 problem(format!(
@@ -675,7 +640,8 @@ pub fn find(adrs: &[Adr], id: u32) -> Result<&Adr> {
         .with_context(|| format!("ADR {id} does not exist"))
 }
 
-/// Finds a record that can still change: superseded records are history.
+/// Finds a record that can still change: superseded records are history
+/// ([ADR 1](https://eirik2020.github.io/adrlog-rs/adr/0001-record-architecture-decisions.html)).
 fn active(adrs: &[Adr], id: u32) -> Result<&Adr> {
     let adr = find(adrs, id)?;
     if adr.meta.status == Status::Superseded {
@@ -799,7 +765,8 @@ fn locate(start: &Path) -> Result<Option<(PathBuf, PathBuf)>> {
 /// A command adds every change it is going to make and then calls
 /// [`Changes::write`]. Each changed text is parsed when it is added, so a
 /// record that cannot be changed stops the command before anything is
-/// written. Changes to the same file build on each other.
+/// written. Changes to the same file build on each other. See
+/// [ADR 13](https://eirik2020.github.io/adrlog-rs/adr/0013-work-out-every-change-before-writing-any-file.html).
 #[derive(Default)]
 struct Changes {
     /// The files to write, in the order they were first changed.

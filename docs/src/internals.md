@@ -1,8 +1,12 @@
 # How the code is organised
 
-`adrlog` is one binary crate of about 2,800 lines. This chapter is the map. The
-details are in the doc comments: every module starts with a description of
-what it is for. Read them as pages in the
+`adrlog` is one binary crate of about 3,100 lines. This chapter is the map.
+
+The modules that need an explanation of how they work have a `README.md` in
+a folder next to their file, such as `src/store/README.md` next to
+`src/store.rs`. The README is the module's page in rustdoc, and the
+chapters below this one in the book. The other modules start with a short
+description of what they are for. Read all of them as pages in the
 [rustdoc of `adrlog`](https://eirik2020.github.io/adrlog-rs/rustdoc/adrlog/),
 which is built from the `main` branch, or build them from your checkout with
 `cargo doc --no-deps --open`.

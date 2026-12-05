@@ -1,23 +1,4 @@
-//! The format of a record file, and how to read and change one.
-//!
-//! A record is a Markdown file that starts with YAML front matter between two
-//! `---` lines. [`FrontMatter`] lists the keys, and [`Adr`] is a record as
-//! read from disk: the front matter, the Markdown body and the path.
-//!
-//! Records are written by people as well as by this tool, so a change to a
-//! record never rewrites the whole front matter. [`set_field`] replaces or
-//! adds the lines of one key and leaves every other line as written: the
-//! order of the keys, the comments on other keys, the line endings, and keys
-//! that this tool does not know. Only a comment inside the value that is
-//! replaced is lost with it.
-//!
-//! The module also has the helpers that format a value for the front matter
-//! ([`yaml_scalar`], [`ids_value`], [`links_value`]), the rule for what a tag
-//! may look like ([`parse_tag`]), and [`escape_markdown`] for the modules
-//! that show front matter text in Markdown.
-//!
-//! The text of a new record is in [`crate::template`]. Everything that
-//! involves the directory or more than one record is in [`crate::store`].
+#![doc = include_str!("adr/README.md")]
 
 use std::fmt;
 use std::fs;
@@ -198,7 +179,8 @@ fn front_matter(text: &str) -> Option<(Range<usize>, usize)> {
     None
 }
 
-/// Sets one top-level front matter key, leaving every other line as written.
+/// Sets one top-level front matter key, leaving every other line as written
+/// ([ADR 2](https://eirik2020.github.io/adrlog-rs/adr/0002-keep-record-metadata-in-yaml-front-matter.html)).
 ///
 /// `value` must already be valid YAML. A value in block style starts with a
 /// line break and has its lines indented.

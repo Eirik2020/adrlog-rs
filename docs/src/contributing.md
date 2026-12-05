@@ -90,12 +90,16 @@ Every push to `main` and every pull request has to pass:
 
 - `cargo fmt --check`, `cargo clippy` with warnings as errors, and
   `cargo test`.
-- `adrlog check` on the records in `docs/adr`.
+- `adrlog check` on the records in `docs/adr`, and on the references to
+  them in `src/` and `docs/`.
+- `archbook check` on the module READMEs: each has its chapter, and none
+  awaits review.
 - A build of the book and of the rustdoc pages, with warnings as errors.
 - A link check with [lychee](https://lychee.cli.rs/) of the built book,
-  `README.md` and `CHANGELOG.md`. It follows links to other sites too, so
-  it can fail when one of those is down. Run it again before you look for a
-  mistake of your own.
+  `README.md` and `CHANGELOG.md`. Links to the published book are checked
+  against the build, so a link to a record that the same change adds
+  counts. Links to other sites are followed, so the check can fail when one
+  of those is down. Run it again before you look for a mistake of your own.
 
 ## Changelog
 
@@ -152,6 +156,33 @@ cargo run -- new --tags cli "Print paths relative to the current directory"
   the old record.
 
 **Check the records.** `cargo run -- check` must print nothing.
+
+**Point to the record from the code.** Where a comment explains a choice
+that a record covers, it names the record. In a `//` comment, write
+`See ADR 2.`; in a doc comment or a README, link to the record's page in
+the book, as in
+`[ADR 2](https://eirik2020.github.io/adrlog-rs/adr/0002-keep-record-metadata-in-yaml-front-matter.html)`.
+`adrlog check` reports a reference to a record that is superseded, so
+superseding a record shows every comment to update. A choice that a comment
+explains but no record covers is worth a record of its own.
+
+**Keep the module READMEs current.** The modules `adr`, `book`,
+`references`, `store` and `template` have a README that explains how they
+work, and [archbook](https://github.com/Eirik2020/archbook) puts them in
+this book. When you change the code of one of them, read its README, update
+it if needed, and record the review:
+
+```sh
+cargo install archbook
+archbook check
+archbook review store
+```
+
+A new module that needs more than a few sentences of explanation gets a
+folder with a README next to its file, and `archbook sync` adds its
+chapter. The README follows the
+[rules of archbook](https://eirik2020.github.io/archbook/module-readmes.html#what-to-write-in-a-readme):
+no `#` title, no intra-doc links and no relative links.
 
 **Keep the skill in step.** `.claude/skills/adrlog-record-writing/SKILL.md`
 tells an AI agent how to write records. Agents that work in this repository

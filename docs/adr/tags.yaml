@@ -1,3 +1,4 @@
 cli: The behaviour of the adrlog commands
 format: The format of the record files
 process: How decisions are recorded
+book: The mdBook preprocessor and the pages it makes

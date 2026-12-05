@@ -1,18 +1,4 @@
-//! New records: what `adrlog new` and `adrlog init` start a record with.
-//!
-//! A new record has two parts, and they come from different places:
-//!
-//! - The body is a Markdown file in `src/template/`, compiled into the
-//!   binary. `record.md` holds the three sections of Michael Nygard's format
-//!   with the placeholder text of the adr-tools template. `init.md` is the
-//!   first record of a project, which records the decision to keep records.
-//! - The front matter is written by [`Draft::render`]. It is data, not text:
-//!   every value has to be quoted correctly as YAML, and some keys are only
-//!   there when they apply.
-//!
-//! This module only produces text. Giving the record an id and writing the
-//! file is the job of [`crate::store`], and reading or changing a record that
-//! already exists is in [`crate::adr`].
+#![doc = include_str!("template/README.md")]
 
 use jiff::civil::Date;
 

@@ -1,20 +1,4 @@
-//! The mdBook preprocessor behind `adrlog mdbook`.
-//!
-//! mdBook runs a preprocessor as a command: it writes the whole book to the
-//! command as JSON and reads the changed book back. [`AdrPreprocessor`] adds
-//! the records to that book. The book therefore always shows the records as
-//! they are on disk, and no generated page has to be committed.
-//!
-//! The records go into the chapter that has [`MARKER`] on a line of its own:
-//!
-//! - The marker becomes a table of the records that stand.
-//! - Each of those records becomes a sub-chapter.
-//! - Superseded records go below one more sub-chapter, "Superseded", which
-//!   has a table of its own. They stay out of the main list that way.
-//!
-//! The pages exist only in the book that is sent back: a record has no
-//! Markdown file under the `src` of the book. The page of a record keeps its
-//! address when the record is superseded, so links to it keep working.
+#![doc = include_str!("book/README.md")]
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -129,7 +113,7 @@ const SUPERSEDED_PAGE: &str = "superseded.md";
 fn fill(chapter: &mut Chapter, marker: Range<usize>, adrs: &[Adr]) {
     // The generated pages go in a directory of their own, next to the chapter.
     // A record keeps its page when it is superseded: only its place in the
-    // table of contents changes.
+    // table of contents changes. See ADR 14.
     let pages_dir = chapter
         .path
         .as_deref()
